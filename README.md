@@ -73,7 +73,7 @@ This helped. In our first real round, the AI's announcement named Atlas, which w
 
 | Check | Result |
 |---|---|
-| Automatic tests (`npm test`) | 66 pass |
+| Automatic tests (`npm test`) | 69 pass |
 | Every case of three kinds, 2,042,793 in all, no AI | The fairest score every time, and no broken bookings |
 | 3,000 random emergencies, no AI | 100% fairest. First come, first served reached 58%, and only crossing out the lost slots 60.6% |
 | 400 random labs with counteroffers | Fairness never went down, and nobody lost out without agreeing |
