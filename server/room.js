@@ -18,7 +18,7 @@ export class Room {
     this.times = times;
     this.host = token(); this.phase = 'lobby'; this.round = 1;
     this.members = []; this.ears = new Set(); this.past = []; this.desk = null;
-    this.touched = Date.now(); this.queue = Promise.resolve(); this.made = 0;
+    this.touched = Date.now(); this.queue = Promise.resolve(); this.made = 0; this.requests = [];
   }
 
   join(name, address) {
@@ -58,13 +58,19 @@ export class Room {
       brain: brainFor(this, this.address).label,
     };
   }
-  // A swap waiting for this person's yes or no. It lapses if anything moves.
+  // Swaps waiting for someone's yes or no, oldest first. All of them lapse if
+  // anything moves. Each has its own number, so that a yes can only ever count
+  // for the offer that was on that person's screen.
+  #open() { const d = this.desk; return this.requests = this.phase === 'live' ? this.requests.filter(r => r.deal === d.deal && r.now === d.now && r.broken === d.broken && r.away === d.away) : []; }
   #request(m) {
-    const r = this.request, d = this.desk;
-    return r && this.phase === 'live' && r.id === m.id && r.deal === d.deal && r.now === d.now && r.broken === d.broken && r.away === d.away
-      ? { by: this.members.find(x => x.id === r.by)?.name, want: r.want, slots: r.slots, result: r.result } : null;
+    const r = this.#open().find(r => r.id === m.id);
+    return r ? { offer: r.offer, by: this.members.find(x => x.id === r.by)?.name, want: r.want, slots: r.slots, result: r.result } : null;
   }
-  #hold(out, by, want) { const d = this.desk; this.request = out?.needs ? { ...out.needs, by, want, deal: d.deal, now: d.now, broken: d.broken, away: d.away } : null; }
+  #hold(out, by, want) {
+    if (!out?.needs) return;
+    const d = this.desk;
+    this.requests = [...this.#open().filter(r => r.by !== by), { ...out.needs, offer: ++this.made, by, want, deal: d.deal, now: d.now, broken: d.broken, away: d.away }];
+  }
   tellAll() { for (const ear of this.ears) ear.write(this.view(ear.who)); }
 
   listen(who, write) {
@@ -78,9 +84,24 @@ export class Room {
   // ---------- actions, strictly one at a time ----------
   act(who, action) {
     this.touched = Date.now();
-    const job = this.queue.then(() => this.#run(who, action));
-    this.queue = job.catch(() => {});
+    // Reading a note touches only that person's own draft and can take the AI
+    // some seconds, so it does not hold up anyone else.
+    const job = action.do === 'read' ? this.#read(who, action) : this.queue.then(() => this.#run(who, action));
+    if (action.do !== 'read') this.queue = job.catch(() => {});
     return job.finally(() => this.tellAll());
+  }
+
+  async #read({ member: m }, a) {
+    if (!m) throw new Error('Only the group itself can do that.');
+    const note = clean(a.text, 700), turn = m.reading = (m.reading || 0) + 1;
+    if (note.length < 5) throw new Error('Write a sentence about when you can use it.');
+    const brain = brainFor(this, m.address);
+    let draft = { note, usable: [], full: 'any', by: 'you' };
+    // If the AI fails, try the simple reader, and after that they pick by hand.
+    try { draft = { note, ...await brain.readNote(m.name, note, this.times), by: brain.live ? 'ai' : 'script' }; } catch {
+      try { draft = { note, ...readByPattern(note), by: 'script' }; } catch { /* by hand */ }
+    }
+    if (m.reading === turn) m.draft = draft;
   }
 
   async #run({ host, member }, a) {
@@ -105,6 +126,7 @@ export class Room {
     if (a.do === 'outage') {
       if (!live || !SLOTS.includes(a.slot) || a.slot < d.now) throw new Error('That slot cannot be changed now.');
       const back = d.broken.includes(a.slot);
+      if (a.out !== undefined && a.out === back) return;   // the same button, pressed twice
       d.broken = back ? d.broken.filter(s => s !== a.slot) : [...d.broken, a.slot];
       news(`Slot ${a.slot} (${this.times[a.slot - 1]}) is ${back ? 'back in service' : 'out of service'}.`);
       return d.settle(back ? 'A slot came back' : 'A slot was lost');
@@ -128,17 +150,6 @@ export class Room {
     const m = member || (host && a.do === 'away' ? this.members.find(x => x.id === a.id) : null);
     if (!m) throw new Error('Only the group itself can do that.');
 
-    if (a.do === 'read') {
-      const note = clean(a.text, 700);
-      if (note.length < 5) throw new Error('Write a sentence about when you can use it.');
-      m.draft = { note, usable: [], full: 'any', by: 'you' };
-      const brain = brainFor(this, m.address), by = brain.live ? 'ai' : 'script';
-      // If the AI fails, try the simple reader, and after that they pick by hand.
-      try { m.draft = { note, ...await brain.readNote(m.name, note, this.times), by }; } catch {
-        try { m.draft = { note, ...readByPattern(note), by: 'script' }; } catch { /* by hand */ }
-      }
-      return;
-    }
     if (a.do === 'confirm') {
       const usable = SLOTS.filter(s => Array.isArray(a.usable) && a.usable.includes(s)), full = ['any', 'consecutive'].includes(a.full) ? a.full : 'consecutive';
       if (!usable.length) throw new Error('Pick at least one slot you could use.');
@@ -172,6 +183,8 @@ export class Room {
     if (!live) throw new Error('The round is not running.');
     if (a.do === 'away') {
       const back = d.away.includes(m.id);
+      // The host and the group may both report it at the same moment.
+      if (a.out !== undefined && a.out === back) return;
       d.away = back ? d.away.filter(x => x !== m.id) : [...d.away, m.id];
       news(back ? `${m.name} is back. It can take back slots that have not started.` : `${m.name} can't make it. Its unstarted slots are open for takeover.`);
       return d.settle(`${m.name} ${back ? 'is back' : 'left'}`);
@@ -189,8 +202,9 @@ export class Room {
       return this.#hold(await d.counter(m.id, slots), m.id, slots);
     }
     if (a.do === 'reply') {
-      if (!this.#request(m)) throw new Error('That offer has lapsed, because something changed.');
-      const r = this.request; this.request = null;
+      const r = this.#open().find(r => r.id === m.id && r.offer === a.offer);
+      if (!r) throw new Error('That offer has lapsed, because something changed.');
+      this.requests = this.requests.filter(x => x !== r);
       this.say({ type: 'answer', from: m.id, to: 'negotiator', yes: !!a.yes, text: a.yes ? 'Yes, we agree to give way.' : 'No, we would like to keep what we have.' });
       if (a.yes) return void await d.counter(r.by, r.want, [m.id]);
       return this.say({ type: 'bouncer', from: 'bouncer', to: r.by, text: `${m.name} keeps its time. The deal stands.` });

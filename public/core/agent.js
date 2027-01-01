@@ -2,7 +2,7 @@
 // any other part of the program, including the coordinator, from reading them.
 import { resultFor, FULL, LIMITED, NONE } from './rules.js';
 import { PAIRS } from './record.js';
-import { leaks } from './guard.js';
+import { leaks, strangers } from './guard.js';
 
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 export const fingerprint = async e => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([e.note, e.terms.usable, e.terms.full, e.salt]))));
@@ -35,14 +35,16 @@ export class Agent {
     let out;
     try { out = await this.#brain.speak(this.name, job); } catch { out = {}; }
     const text = (out?.message || '').trim();
-    const bad = text ? leaks(text, this.#note, allowed) : [];
+    const bad = text ? [...leaks(text, this.#note, allowed), ...strangers(text, this.name)] : [];
     if (bad.length) this.blocked++;
     return { text: !text || bad.length ? plain : text, guarded: bad.length > 0 };
   }
 
   // The first offer in a live room: one thing that works, and nothing more.
+  // It is drawn by lot, because always naming the earliest pair would tell
+  // everyone that the pairs before it do not work.
   async opening() {
-    const pair = PAIRS.find(p => this.#does(p)), slots = pair || [this.#terms.usable[0]];
+    const pairs = PAIRS.filter(p => this.#does(p)), pair = pairs[crypto.getRandomValues(new Uint32Array(1))[0] % pairs.length], slots = pair || [this.#terms.usable[0]];
     this.#envelopes.at(-1).answers.push({ slots, yes: true });
     return { slots, text: pair ? `To start: ${say(slots)} would give us a full run.` : `To start: we could use ${say(slots)}.` };
   }

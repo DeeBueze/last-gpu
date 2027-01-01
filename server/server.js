@@ -90,7 +90,7 @@ const server = createServer(async (req, res) => {
           if (!who) return send(res, 404, { error: 'This room has closed.' });
           if (room.ears.size >= 40) return send(res, 503, { error: 'Busy' });
           res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
-          const stop = room.listen(who, e => res.write(`data: ${JSON.stringify(e)}\n\n`)), beat = setInterval(() => res.write(': still here\n\n'), 20000);
+          const stop = room.listen(who, e => res.write(`data: ${JSON.stringify(e)}\n\n`)), beat = setInterval(() => res.write('data: {"type":"beat"}\n\n'), 20000);
           req.on('close', () => { clearInterval(beat); stop(); });
           return;
         }
@@ -157,6 +157,9 @@ const server = createServer(async (req, res) => {
     res.end(data);
   } catch (e) { if (!res.headersSent) send(res, e.code === 'ENOENT' ? 404 : 400, { error: 'Not found or not valid' }); }
 });
+
+// A redeploy stops this server. Keep the last messages of each conversation.
+process.on('SIGTERM', () => { const stop = () => process.exit(0); setTimeout(stop, 6000).unref(); archive.flush().then(stop, stop); });
 
 const port = process.env.PORT || 3000;
 server.listen(port, () => {

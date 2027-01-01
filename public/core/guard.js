@@ -1,5 +1,23 @@
 // The privacy guard sits at each agent's own door. It reads every sentence an
-// agent is about to say and stops it if it gives away the private note.
+// agent is about to say, and if it finds a problem the agent uses a fixed plain
+// sentence instead. There are two checks:
+// - strangers: only words on a short approved list may pass. This is what stops
+//   synonyms, examples and hints, because those need other words.
+// - leaks: words and slot numbers from the private note itself. This one is
+//   also how we count hints in the chat-only comparison.
+const APPROVED = new Set(`we us our you your it its this that these those is are was be been will would can could may must
+have has had do does did not no yes ok a an the to of on in for from with by at as and or but so now here one two
+slot slots full limited result run deal offer offers offering offered accept accepts accepted accepting agree agrees agreed
+take takes taking withdraw withdraws withdrawing withdrawn instead use using give gives giving up back keep keeps keeping
+longer earlier previous promise promised answer answers check checked again please thank thanks glad happy good great fine
+sorry unfortunately unable cannot t s re ve ll d m something changed change side group team everyone propose proposes
+suggest suggests like confirm confirms confirmed release releases releasing work works working ask relying before
+need rely reject decline declines feel happily gladly welcome switch move moving new pair available share schedule booking`.split(/\s+/));
+export function strangers(text, name) {
+  const own = new Set(name.toLowerCase().match(/\p{L}+/gu) || []);
+  return [...new Set((text.toLowerCase().match(/\p{L}+/gu) || []).filter(w => !APPROVED.has(w) && !own.has(w)))];
+}
+
 const PUBLIC = new Set(`slot slots full limited result results run runs group groups demo demos tomorrow works work
 working accept accepted reject offer offers deal schedule booking booked need needs want with that this from have
 would could will give gives giving gets getting some only both each them they their there here when then than what which

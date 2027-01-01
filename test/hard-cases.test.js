@@ -138,11 +138,11 @@ test('room: a swap needs the other person, and lapses if anything moves', async 
   await c.act(ch, { do: 'start' });
   const low = p.find(m => c.desk.results[m.member.id] < FULL), high = p.find(m => m !== low), ask = () => c.act(low, { do: 'counter', slots: c.desk.deal[high.member.id] });
   await ask(); assert.ok(c.view(high).me.request); assert.equal(c.view(low).me.request, null); assert.equal(c.view(ch).me, null);
-  await c.act(high, { do: 'reply', yes: false }); assert.equal(c.desk.results[high.member.id], FULL);
+  await c.act(high, { do: 'reply', yes: false, offer: c.view(high).me.request?.offer }); assert.equal(c.desk.results[high.member.id], FULL);
   await ask(); await c.act(ch, { do: 'outage', slot: 6 });
-  await assert.rejects(c.act(high, { do: 'reply', yes: true }), /lapsed/);
-  await ask(); await assert.rejects(c.act(low, { do: 'reply', yes: true }), /lapsed/, 'you cannot agree for someone else');
-  await c.act(high, { do: 'reply', yes: true }); assert.equal(c.desk.results[low.member.id], FULL);
+  await assert.rejects(c.act(high, { do: 'reply', yes: true, offer: c.view(high).me.request?.offer }), /lapsed/);
+  await ask(); await assert.rejects(c.act(low, { do: 'reply', yes: true, offer: c.view(high).me.request?.offer }), /lapsed/, 'you cannot agree for someone else');
+  await c.act(high, { do: 'reply', yes: true, offer: c.view(high).me.request?.offer }); assert.equal(c.desk.results[low.member.id], FULL);
 });
 
 // ---------- privacy ----------

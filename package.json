@@ -10,6 +10,7 @@
     "test": "node --test",
     "bench": "node bench/benchmark.js",
     "every-case": "node bench/every-case.js",
+    "inference": "node bench/inference.js",
     "eval": "node bench/live-ai.js"
   }
 }

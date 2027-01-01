@@ -25,7 +25,9 @@ A free Render page goes to sleep after 15 quiet minutes and takes about a minute
 
 Press "Use it for real" on the page, or open `/room`. One person opens a room on a shared screen. Two to five groups join from their phones with the code. Each writes its need in its own words, checks what its agent understood, and the secretary shares out six real time slots. Groups can change their needs, leave, come back, argue or offer other slots, and the schedule is worked out again. Anyone who falls short goes first in a tie next round.
 
-Rooms live in the server's memory, so a restart or redeploy closes them.
+If a phone loses its connection, the page says so and reconnects to the same group. A reload on the same phone does the same.
+
+Rooms live in the server's memory, so a restart or redeploy closes them. Everyone keeps the last agreed schedule on their screen, with a message that the room has closed, and a new room has to be opened. We chose not to save open rooms, because bringing one back would mean storing what each group privately needs.
 
 ## Study past sessions
 
@@ -81,12 +83,26 @@ That is 2,042,793 cases. It does not cover groups that lie, rooms with four or f
 
 The counteroffer rules are checked on 400 random labs, not on every case.
 
+## How private it really is
+
+- **The note itself** goes only to the group's own agent and the AI service that reads it. Agents are not given their note when they write public messages.
+- **Public messages** may use only words from a short approved list (`public/core/guard.js`). Anything else is replaced by a plain sentence. We wrote 30 hints that avoid the demo notes' obvious words, such as synonyms, examples and another language. Looking for the note's own words stopped 5 of them. The approved list stops all 30.
+- **Yes/no answers do give something away**, and everyone in a room can see them. `npm run inference` measures how much, for an onlooker who reads every answer and knows how the program works:
+
+| Room | Needs that were possible before | Still possible after the first deal, on average | Groups whose slot needs were fully worked out |
+|---|---|---|---|
+| 2 groups | 115 | 12.5 | 26.8% |
+| 3 groups | 115 | 7.1 | 29.8% |
+| 5 groups | 115 | 15.2 | 4.1% |
+
+This is about which slots suit a group and whether they must be in a row. It never includes the reason, because no one is asked for it. Random needs are harder to settle than the brief's: after both of its emergencies, 17 needs still fit Atlas, 15 fit Boreal and 31 fit Cobalt. The figures come from 1,000 random rooms of two and of three groups, and 250 of five, with every need equally likely.
+
 ## What is where
 
 | File | Job |
 |---|---|
 | `public/core/agent.js` | One group's agent. Holds its private note. |
-| `public/core/guard.js` | Stops an agent's sentence if it hints at the note. |
+| `public/core/guard.js` | Stops an agent's sentence if it uses a word that is not approved, or one from the note. |
 | `public/core/coordinator.js` | The secretary and bouncer. Runs the negotiation. |
 | `public/core/planner.js` | Ranks every possible schedule by the lab's rules. |
 | `public/core/record.js` | What the secretary has learned from yes/no answers. |
@@ -102,6 +118,8 @@ The counteroffer rules are checked on 400 random labs, not on every case.
 ## Check it
 
 - `npm test` runs the automatic tests. `test/hard-cases.test.js` covers lost slots, returns, contradictions, constant refusals, ties, swaps, and an AI that tries to leak a note.
+- `test/pressure.test.js`, part of `npm test`, covers five groups acting at once, offers that cross, lost connections, and 100 random storms of actions. After each storm every screen must show the same valid schedule.
+- `npm run inference` measures what the yes/no answers give away.
 - `npm run every-case` tries every case described above. It takes about 45 minutes on four processor cores.
 - `npm run bench` reruns the 3,000 random emergencies (no AI needed).
 - `npm run eval` tests note reading and compares with agents that only chat (needs the key).
@@ -109,7 +127,7 @@ The counteroffer rules are checked on 400 random labs, not on every case.
 ## Known limits
 
 - Everything runs in one program, so the separation between agents is enforced by code, not by separate machines. Someone who controls the server could read the notes, and so could the AI service that reads them for the agents.
-- A yes/no answer still reveals a little. We count it on screen.
+- Yes/no answers can reveal a group's slot needs, though not its reasons. See the table above.
 - Lying is not impossible. The sealed notes let the lab check answers afterwards, but not whether a note was true when written.
-- The privacy guard looks for known words. A clever paraphrase could pass it. Our agents are not given their note when they write public messages, which is the stronger protection.
+- The guard checks the agents' messages, not people's. If someone writes their secret in a message to the secretary, everyone sees it. The page warns them first.
 - The live AI comparison is small: 24 labs and 18 hand-written notes. It was measured with Mistral's `mistral-medium-latest`, and another model may score differently.

@@ -52,6 +52,9 @@ export class Archive {
     } catch (e) { this.problem = e.message; }
   }
 
+  // Save whatever is still waiting, for when the server is told to stop.
+  flush() { return Promise.all([...this.#timers].map(([id, t]) => { clearTimeout(t); this.#timers.delete(id); return this.#store(this.#memory.get(id)); })); }
+
   async list() {
     const all = new Map();
     if (this.lasting) {
