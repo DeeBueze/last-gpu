@@ -12,6 +12,8 @@ HackOrbit, Problem 5. Three AI agents share one GPU after a slot goes offline. A
 
 Atlas, Boreal and Cobalt were each promised two hours on one GPU. Then an hour disappears. Each group has private limits it does not want to share, and somebody has to lose out. Who, and how do you decide without reading everyone's notes?
 
+Sharing six slots is easy for a computer that knows everyone's limits. The hard part is finding the fairest deal **without** knowing them, when asking too much gives secrets away and groups may push for more than their share. So the secretary asks only the questions that could still change the result.
+
 | What the problem asks for | What we built |
 |---|---|
 | Private needs stay private | Each group has its own agent, and only that agent holds the group's note. The secretary gets yes/no answers |
