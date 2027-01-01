@@ -137,7 +137,13 @@ export class Room {
       if (!usable.length) throw new Error('Pick at least one slot you could use.');
       if (this.phase === 'done') throw new Error('This round is over.');
       const note = m.draft?.note ?? m.note, was = m.draft;
-      if (was?.by === 'ai') this.record?.count(String([was.usable, was.full]) === String([usable, full]) ? 'readRight' : 'readCorrected');
+      if (was?.by === 'ai') {
+        this.record?.count(String([was.usable, was.full]) === String([usable, full]) ? 'readRight' : 'readCorrected');
+        // What kind of mistake, as a tally. Never the note, the slots or whose it was.
+        if (usable.some(s => !was.usable.includes(s))) this.record?.count('fixMissed');
+        if (was.usable.some(s => !usable.includes(s))) this.record?.count('fixExtra');
+        if (was.full !== full) this.record?.count('fixGap');
+      }
       await m.agent.read(note, { usable, full });
       Object.assign(m, { note, terms: { usable, full }, draft: null, ready: true });
       if (!live || !d.lines[m.id]) return;

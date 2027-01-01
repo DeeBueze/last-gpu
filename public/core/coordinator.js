@@ -1,6 +1,7 @@
 // The secretary and bouncer. It holds the public calendar and the yes/no
 // answers, and nothing else. It is given "phone lines" to the agents, not the
 // agents themselves, so it has no way to look at a private note.
+import { announcementIsRight, plainSheet } from './results.js';
 import { SLOTS, RESULT_NAME, NONE, FULL, checkDeal, score } from './rules.js';
 import { Record } from './record.js';
 import { plan } from './planner.js';
@@ -87,12 +88,15 @@ export class Coordinator {
     this.deal = best.deal; this.results = best.results;
     const told = { why, before: this.#sheet(before), after: this.#sheet(this), away: this.away.map(a => this.name(a)), broken: this.broken };
     const { what, because } = this.#plainReason();
-    let text = what;
-    try { text = await this.voice.explain(told, what) || what; } catch { /* the plain version is always true */ }
+    const rows = this.groups.map(g => ({ name: g.name, slots: this.deal[g.id], result: this.results[g.id] })), plain = `${what} ${plainSheet(rows)}`;
+    let text = plain;
+    try { text = await this.voice.explain(told, plain) || plain; } catch { /* the plain version is always true */ }
+    // A wrong name or slot in the announcement is thrown away, not corrected.
+    if (!announcementIsRight(text, rows, this.broken)) text = plain;
     // AI may choose the words for what happened. The reason comes from code,
     // because it has to be correct and not just sound correct.
     text = (text + because).trim();
-    this.emit({ type: 'deal', from: 'negotiator', to: 'all', deal: this.deal, results: this.results, text });
+    this.emit({ type: 'deal', from: 'negotiator', to: 'all', deal: this.deal, results: this.results, because: because.trim(), text });
     return { asked };
   }
 
@@ -102,11 +106,9 @@ export class Coordinator {
 
   #plainReason() {
     const by = r => this.groups.filter(g => this.results[g.id] === r);
-    const full = by(FULL), limited = by(1), none = by(NONE), names = l => l.map(g => g.name).join(' and ');
+    const full = by(FULL), limited = by(1), names = l => l.map(g => g.name).join(' and ');
     const [any, f] = score(this.groups.map(g => this.results[g.id]), this.groups);
     let t = `${any} of ${this.groups.length} groups ${any === 1 ? 'gets' : 'get'} a result and ${f} ${f === 1 ? 'gets' : 'get'} a full one, which is the most the open slots allow.`;
-    if (limited.length && full.length) t += ` ${names(full)} ${full.length > 1 ? 'run' : 'runs'} in full; ${names(limited)} ${limited.length > 1 ? 'get' : 'gets'} a limited result.`;
-    if (none.length) t += ` ${names(none)} cannot be served this round.`;
     const what = t; t = '';
     // The honest "why not me?": force a full run for that group and see what it costs.
     for (const g of limited.filter(g => !this.away.includes(g.id))) {
@@ -116,7 +118,7 @@ export class Coordinator {
       t += i === 0 ? ` A full run for ${g.name} would leave another group with nothing.`
         : i === 1 ? ` A full run for ${g.name} would mean fewer full results overall.`
         : i === 2 ? ` A full run for ${g.name} would have to come from ${names(full.filter(x => other.results[x.id] < FULL))}, which ${full.filter(x => other.results[x.id] < FULL).length > 1 ? 'have' : 'has'} lost out more often before.`
-        : ` ${g.name} was level with another group on every rule, so this deal keeps changes small and otherwise follows the order drawn by lot.`;
+        : ` ${g.name} and another group were equal on every fairness rule. The secretary changed as little as it could, and any tie left was settled by the order drawn by lot.`;
     }
     return { what, because: t };
   }

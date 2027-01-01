@@ -45,13 +45,13 @@
   <section id="desk">
     <div class="bar-top"><b id="title"></b><span id="saying">Ready</span></div>
     <div id="slots" aria-label="The six slots"></div>
-    <p id="verdict" aria-live="polite"></p>
+    <div id="verdict" aria-live="polite"></div>
   </section>
   <div class="row host" id="host" hidden><button id="tick" type="button">Run the next slot</button><button id="next" type="button" class="main">Open the next round</button></div>
   <p id="room-error" class="wrong" role="alert"></p>
 
   <div class="talk">
-    <section class="card"><h2>The conversation</h2><ol id="log" data-empty="Nobody has spoken yet." tabindex="0" aria-label="Messages"></ol></section>
+    <section class="card"><details><summary>See every question and answer</summary><ol id="log" data-empty="Nobody has spoken yet." tabindex="0" aria-label="Messages"></ol></details></section>
     <section class="card"><h2>Who is here</h2><div id="people"></div></section>
   </div>
   <p class="small saved">This conversation is saved so the team can study it and improve the secretary. Your private note is not saved. It is deleted when the room closes.</p>

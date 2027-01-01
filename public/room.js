@@ -1,8 +1,9 @@
 // The live room, for the shared screen and for each person's phone.
 import qrcode from './vendor/qrcode.mjs';
-import { $, esc, post, line, lookSwitch } from './shared.js';
+import { steps, clock, slotWords, OUTCOME } from './core/results.js';
+import { $, esc, post, line, outcome, reasons, lookSwitch } from './shared.js';
 
-const TONES = ['atlas', 'boreal', 'cobalt', 'tone4', 'tone5'], RESULT = ['Nothing this round', 'Limited result', 'Full result'];
+const TONES = ['atlas', 'boreal', 'cobalt', 'tone4', 'tone5'];
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* fine */ } } };
 let code = '', token = '', s = null, queue = [], drawing = false, busy = false, open = null;
 lookSwitch();
@@ -34,7 +35,7 @@ async function pump() {
   drawing = true;
   while (queue.length) {
     const e = queue.shift();
-    if (e.type === 'restore') { $('log').innerHTML = ''; e.events.forEach(speak); continue; }
+    if (e.type === 'restore') { $('log').innerHTML = ''; log.length = 0; e.events.forEach(speak); continue; }
     if (e.type === 'removed') { lobby('The person who opened the room removed this group.'); queue = []; break; }
     if (e.type === 'state') { s = e; render(); continue; }
     speak(e);
@@ -51,11 +52,14 @@ function speak(e) {
   $('log').insertAdjacentHTML('beforeend', line(e, names(), tones()));
   $('log').scrollTop = $('log').scrollHeight;
   $('saying').textContent = e.text;
-  if (e.type === 'deal') $('verdict').textContent = e.text;
+  if (e.type === 'deal') result();
 }
 
 // ---------- drawing ----------
-const list = a => a.length ? a.map(n => `slot ${n}`).join(' and ') : '';
+function result() {
+  const last = s && s.phase !== 'lobby' && steps(log, names(), s.times).filter(x => x.round === s.round).at(-1);
+  $('verdict').innerHTML = last ? `<h2>${s.phase === 'done' ? 'Final result' : 'Who has the time now'}</h2>${outcome(last, tones())}${reasons(last)}` : esc(s?.phase !== 'lobby' ? 'The secretary is working out the schedule.' : s.round === 1 ? 'Nobody has a slot yet. The secretary decides once every group is ready.' : 'A new round. Groups that fell short last time go first in any tie.');
+}
 function render() {
   const live = s.phase === 'live', lobbying = s.phase === 'lobby', g = n => s.groups.find(x => x.id === (n < s.now ? s.used[n] : Object.keys(s.deal).find(id => s.deal[id].includes(n))));
   // Messages that came before the names did, after a reconnection.
@@ -67,7 +71,7 @@ function render() {
     const n = i + 1, past = !lobbying && n < s.now, dead = s.broken.includes(n) && !past, who = dead || lobbying ? null : g(n);
     return `<button type="button" id="s${n}" data-slot="${n}" class="${who ? TONES[who.colour] : dead ? 'broken' : 'free'} ${live && n === s.now ? 'next' : ''}" ${s.host && live && !past ? '' : 'disabled'}><span class="n">Slot ${n}</span><span class="who">${who ? esc(who.name) : dead ? 'Out' : 'Free'}</span><span class="st">${esc(t)}</span></button>`;
   }).join('');
-  if (lobbying) $('verdict').textContent = s.round === 1 ? 'Nobody has a slot yet. The secretary decides once every group is ready.' : 'A new round. Groups that fell short last time go first in any tie.';
+  result();
 
   $('invite').hidden = !(s.host && lobbying);
   $('host').hidden = !(s.host && !lobbying); $('tick').hidden = !live; $('next').hidden = s.phase !== 'done';
@@ -78,7 +82,7 @@ function render() {
     const late = s.groups.filter(x => !x.ready).map(x => x.name);
     $('waiting').textContent = s.groups.length < 2 ? 'Waiting for at least two groups.' : late.length ? `Waiting for ${late.join(', ')} to confirm.` : 'Everyone is ready.';
   }
-  $('people').innerHTML = s.groups.map(x => `<div class="person"><span class="tag ${TONES[x.colour]}">${esc(x.name)}</span><p>${lobbying ? (x.ready ? 'Ready' : 'Writing its note') : x.away ? 'Away' : `${RESULT[x.result]}${s.deal[x.id]?.length ? `, ${list(s.deal[x.id])}` : ''}`}<small>${x.shortfalls ? `Fell short ${x.shortfalls === 1 ? 'once' : `${x.shortfalls} times`} before` : 'Has not fallen short before'}</small></p>${s.host && lobbying ? `<button type="button" id="rm-${x.id}" data-remove="${x.id}">Remove</button>` : s.host && live ? `<button type="button" id="aw-${x.id}" data-away="${x.id}">${x.away ? 'Is back' : 'Did not show up'}</button>` : ''}</div>`).join('') || '<p class="small">Nobody has joined yet.</p>';
+  $('people').innerHTML = s.groups.map(x => `<div class="person"><span class="tag ${TONES[x.colour]}">${esc(x.name)}</span><p>${lobbying ? (x.ready ? 'Ready' : 'Writing its note') : x.away ? 'Away' : 'Taking part'}<small>${x.shortfalls ? `Fell short ${x.shortfalls === 1 ? 'once' : `${x.shortfalls} times`} before` : 'Has not fallen short before'}</small></p>${s.host && lobbying ? `<button type="button" id="rm-${x.id}" data-remove="${x.id}">Remove</button>` : s.host && live ? `<button type="button" id="aw-${x.id}" data-away="${x.id}">${x.away ? 'Is back' : 'Did not show up'}</button>` : ''}</div>`).join('') || '<p class="small">Nobody has joined yet.</p>';
   if (s.me) mine();
   lock();
 }
@@ -93,7 +97,7 @@ function mine() {
     open = null;
     box.innerHTML = `<h2>${d.by !== 'you' ? 'Did your agent get this right?' : 'Choose what you need'}</h2><p>${d.by === 'ai' ? 'Fix anything that is wrong.' : d.by === 'script' ? 'The AI could not read it this time, so this is a simple guess. Check it carefully.' : 'The AI could not read your note this time. Pick by hand, or let it try again.'} Only you can see this.</p>
       <fieldset><legend>Slots you could use</legend><div class="picks">${s.times.map((t, i) => `<label><input type="checkbox" name="use" id="use${i + 1}" value="${i + 1}" ${d.usable.includes(i + 1) ? 'checked' : ''}><span>${i + 1}<small>${esc(t)}</small></span></label>`).join('')}</div></fieldset>
-      <fieldset><legend>For a full result, two slots</legend><label class="check"><input type="radio" name="full" id="full-any" value="any" ${d.full === 'any' ? 'checked' : ''}> can have a gap between them</label><label class="check"><input type="radio" name="full" id="full-row" value="consecutive" ${d.full !== 'any' ? 'checked' : ''}> must be one after the other</label></fieldset>
+      <fieldset><legend>${d.unsure ? 'Your note did not say: for a full result, two slots' : 'For a full result, two slots'}</legend><label class="check"><input type="radio" name="full" id="full-any" value="any" ${d.full === 'any' ? 'checked' : ''}> can have a gap between them</label><label class="check"><input type="radio" name="full" id="full-row" value="consecutive" ${d.full !== 'any' ? 'checked' : ''}> must be one after the other</label></fieldset>
       <div class="row"><button type="button" class="main" id="yes">That's right</button><button type="button" id="again">Start over</button>${d.by !== 'ai' ? '<button type="button" id="retry">Let the AI try again</button>' : ''}</div>`;
     $('yes').onclick = () => go({ do: 'confirm', usable: [...document.querySelectorAll('[name=use]:checked')].map(x => +x.value), full: document.querySelector('[name=full]:checked').value });
     if ($('retry')) $('retry').onclick = () => go({ do: 'read', text: d.note });
@@ -124,7 +128,7 @@ function mine() {
     return;
   }
   const slots = s.deal[me.id] || [];
-  box.innerHTML = `<h2>${me.away ? 'You are marked as away' : slots.length ? `You have ${list(slots)}` : 'No slot for you this round'}</h2><p class="big">${slots.map(n => esc(s.times[n - 1])).join('<br>')}</p><p>${RESULT[me.result]}.</p>` + (live
+  box.innerHTML = `<h2>${me.away ? 'You are marked as away' : slots.length ? `You have ${esc(clock(slots, s.times))}` : 'No slot for you this round'}</h2><p>${slots.length ? `That is ${slotWords(slots)}. ` : ''}${me.away ? '' : `${OUTCOME[me.result]}.`}</p>` + (live
     ? `<div class="row">${me.away ? '' : '<button type="button" class="main" id="edit">My needs changed</button><button type="button" id="argue">Tell the secretary something</button>'}<button type="button" id="leave">${me.away ? "I'm back" : "I can't make it"}</button></div>`
     : s.me.rated ? '<p>Thank you. Your answer helps us improve.</p>'
     : '<label for="note">Did this feel fair? You can say why. Your answer is saved without your name.</label><textarea id="note" rows="2" maxlength="300"></textarea><div class="row"><button type="button" class="main" id="fair">It felt fair</button><button type="button" id="unfair">It felt unfair</button></div>');

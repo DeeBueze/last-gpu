@@ -1,4 +1,5 @@
 // Small helpers used by more than one page.
+import { slotWords, OUTCOME } from './core/results.js';
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
@@ -24,3 +25,7 @@ const ROLES = { planner: 'Planner', negotiator: 'Negotiator', bouncer: 'Bouncer'
 export function line(e, names, tones = {}) {
   return `<li class="${esc(e.type)}"><span class="from"><i class="${esc(tones[e.from] || '')}"></i>${esc(names[e.from] || ROLES[e.from] || '')}${e.type === 'plea' ? ' argues' : e.type === 'deal' ? ', final deal' : ''}</span>${esc(e.text)}</li>`;
 }
+
+// Who got what, as a list anyone can read. Clock times first when there are any.
+export const outcome = (step, tones = {}) => `<ul class="outcome">${step.rows.map(r => `<li><span class="tag ${esc(tones[r.id] || '')}">${esc(r.name)}</span><div><b>${r.slots.length ? esc(r.clock || slotWords(r.slots).replace('s', 'S')) : 'No slot'}</b><small>${r.slots.length && r.clock ? `${esc(slotWords(r.slots).replace('s', 'S'))}. ` : ''}${OUTCOME[r.result]}</small></div></li>`).join('')}</ul>`;
+export const reasons = step => `<p><b>What happened:</b> ${esc([step.cause, ...step.changes].join(' '))}</p>${step.why ? `<p><b>Why:</b> ${esc(step.why)}</p>` : ''}`;

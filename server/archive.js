@@ -22,8 +22,8 @@ export class Archive {
   }
 
   // A notebook for one session. Nothing is stored until something happens.
-  open({ kind, title, names, model }) {
-    const s = { id: randomUUID(), kind, title, started: new Date().toISOString(), updated: null, names: {}, model: '', events: [], comments: [], counts: {} };
+  open({ kind, title, names, model, times }) {
+    const s = { id: randomUUID(), kind, title, times, started: new Date().toISOString(), updated: null, names: {}, model: '', events: [], comments: [], counts: {} };
     const save = () => {
       s.updated = new Date().toISOString(); s.names = names(); s.model = model();
       this.#memory.delete(s.id); this.#memory.set(s.id, s);
@@ -34,8 +34,8 @@ export class Archive {
     return {
       event(e) {
         if (!KEEP.includes(e.type) || s.events.length >= 600) return;
-        const { type, from, to, text, slots, yes, kind: sort, deal } = e;
-        s.events.push({ at: Date.now(), type, from, to, text: String(text || '').slice(0, 600), slots, yes, sort, deal: deal && structuredClone(deal) });
+        const { type, from, to, text, slots, yes, kind: sort, deal, results, because } = e;
+        s.events.push({ at: Date.now(), type, from, to, text: String(text || '').slice(0, 600), slots, yes, sort, deal: deal && structuredClone(deal), results: results && { ...results }, because });
         if (type === 'deal') count('deals'); if (type === 'ask') count('questions'); if (type === 'plea') count('pleas');
         save();
       },

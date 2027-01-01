@@ -48,7 +48,7 @@ function openRoom({ title, start, minutes }, address) {
   const [h, m] = (/^([01]\d|2[0-3]):[0-5]\d$/.test(start) ? start : '09:00').split(':').map(Number), step = [15, 30, 60, 120].includes(minutes) ? minutes : 60;
   const times = [0, 1, 2, 3, 4, 5].map(i => `${clock(h * 60 + m + i * step)} to ${clock(h * 60 + m + (i + 1) * step)}`);
   const room = new Room({ code: newCode(c => rooms.has(c)), title, times, address, brainFor: a => budget.wrap(brain, a) });
-  room.record = archive.open({ kind: 'room', title: room.title, names: () => Object.fromEntries(room.members.map(m => [m.id, m.name])), model: () => brain.label });
+  room.record = archive.open({ kind: 'room', title: room.title, times, names: () => Object.fromEntries(room.members.map(m => [m.id, m.name])), model: () => brain.label });
   rooms.set(room.code, room);
   return room;
 }

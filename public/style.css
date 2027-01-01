@@ -66,3 +66,10 @@ fieldset{border:0;padding:0;margin:0}#mine .check{margin:4px 0 0!important}.pick
 a.pill{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:99px;border:1px solid var(--line);background:var(--pill);color:var(--pill-ink);font-weight:600;font-size:15px;text-decoration:none}a.pill:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 #f-pass{max-width:420px}#sums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;padding:18px 0 22px}#sums b{display:block;font-size:28px;line-height:1.15}#sums span{font-size:14px}.study{grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)}#list{max-height:600px;overflow-y:auto;margin-top:14px}#list button{width:100%;border-radius:14px;justify-content:flex-start;flex-wrap:wrap;gap:2px 12px;text-align:left;margin-bottom:8px;font-size:14px}#list span{font-weight:500}
 @media(max-width:900px){.study{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){#invite{flex-direction:column;align-items:flex-start}#room #log{height:360px}.cols.two{grid-template-columns:minmax(0,1fr)}}
+
+/* Results in plain words */
+#verdict h2{margin-bottom:6px}#verdict p,#s-info p{padding-top:10px}
+.outcome{list-style:none;margin:0;padding:0}.outcome li{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.outcome .tag{flex:none;max-width:45%;overflow-wrap:anywhere}.outcome div{flex:1}#room .talk{align-items:start}.outcome b{display:block;font-size:20px;line-height:1.25}.outcome small{font-size:14px;color:var(--soft)}
+#s-info h3{margin-top:20px}#s-info .row{margin-top:18px}.path{margin:8px 0 0;padding-left:22px}.path li{padding:5px 0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}summary::before{content:"+";width:22px;font-size:20px;color:var(--accent)}details[open]>summary::before{content:"\2212"}summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:8px}
+#fixes:empty{display:none}.raw{margin-top:22px;color:var(--soft)}.raw button{margin-top:10px}#talk{margin-top:14px}

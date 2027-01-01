@@ -51,7 +51,7 @@ test('an announcement does not keep the room waiting for a slow AI', async () =>
   globalThis.fetch = (_, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(o.signal.reason)));
   // Keeps the process awake while the made-up request hangs.
   const awake = setInterval(() => {}, 100);
-  await assert.rejects(aiBrain.explain({ why: 'x', before: {}, after: {}, away: [], broken: [] }, 'plain'));
+  await assert.rejects(aiBrain.explain({ why: 'x', before: {}, after: [], away: [], broken: [] }, 'plain'));
   clearInterval(awake);
   assert.ok(Date.now() - began < 7000);
   assert.ok(aiBrain.live, 'a slow sentence does not switch the AI off');
