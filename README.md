@@ -71,7 +71,13 @@ The secretary assumes the best about anything it has not asked. It ranks every w
 
 `npm run every-case` checks that the code does this. It tries every case of three kinds, not a sample. A "need" is any set of usable slots, plus whether a full result takes any two slots, two in a row, or is impossible. There are 158 that differ.
 
-The full run is still in progress, so there are no results to report yet.
+| What was tried | Cases | Less fair than an all-seeing planner | Broken bookings |
+|---|---|---|---|
+| The brief's bookings and past shortfalls, every set of needs that fits those bookings, and every mix of lost slots among 2 to 6 | 923,521 | 0 | 0 |
+| The brief's story: slot 4 lost, then any group's need changes to anything, then any group's need changes again. Both steps are checked | 449,352 | 0 | 0 |
+| A new live room with three groups and no past shortfalls: every set of three needs, in one order | 669,920 | 0 | 0 |
+
+That is 2,042,793 cases. It does not cover groups that lie, rooms with four or five groups, or how well the AI reads a note. The random test and the other tests cover some of those.
 
 The counteroffer rules are checked on 400 random labs, not on every case.
 
@@ -96,7 +102,7 @@ The counteroffer rules are checked on 400 random labs, not on every case.
 ## Check it
 
 - `npm test` runs the automatic tests. `test/hard-cases.test.js` covers lost slots, returns, contradictions, constant refusals, ties, swaps, and an AI that tries to leak a note.
-- `npm run every-case` tries every case described above. It takes several minutes.
+- `npm run every-case` tries every case described above. It takes about 45 minutes on four processor cores.
 - `npm run bench` reruns the 3,000 random emergencies (no AI needed).
 - `npm run eval` tests note reading and compares with agents that only chat (needs the key).
 

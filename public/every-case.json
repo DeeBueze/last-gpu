@@ -1,0 +1,21 @@
+{
+ "needs": 158,
+ "outages": {
+  "cases": 923521,
+  "worse": 0,
+  "invalid": 0,
+  "mostQuestions": 11
+ },
+ "changes": {
+  "cases": 449352,
+  "worse": 0,
+  "invalid": 0,
+  "mostQuestions": 37
+ },
+ "rooms": {
+  "cases": 669920,
+  "worse": 0,
+  "invalid": 0,
+  "mostQuestions": 60
+ }
+}
