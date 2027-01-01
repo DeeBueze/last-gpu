@@ -23,6 +23,12 @@ export class Agent {
     return fingerprint(envelope);
   }
 
+  // A deputy is a simple assistant without AI. It gets only what its main agent
+  // worked out (usable slots, and what a full run takes), not the note itself.
+  // Both write their answers in one sealed notebook, so the audit covers both.
+  appointDeputy(deputy) { deputy.#standInFor(this); }
+  #standInFor(main) { this.#terms = main.#terms; this.#envelopes = main.#envelopes; }
+
   #does(slots) { return resultFor(this.#terms, slots) >= (slots.length === 2 ? FULL : LIMITED); }
 
   async #speak(job, allowed, plain) {

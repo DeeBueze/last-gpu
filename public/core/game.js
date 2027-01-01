@@ -5,7 +5,7 @@ import { Agent, fingerprint, say } from './agent.js';
 import { Coordinator } from './coordinator.js';
 import { openBook } from './record.js';
 import { plan } from './planner.js';
-import { readByPattern } from './scripted-brain.js';
+import { readByPattern, scriptedBrain } from './scripted-brain.js';
 
 // Our own wording of the brief's private constraints.
 export const NOTES = {
@@ -23,23 +23,36 @@ const READY = {
 };
 
 export class Game {
-  #agents = {}; #busy = false;
+  #agents = {}; #deputies = {}; #busy = false;
   constructor(brain, emit) { this.brain = brain; this.emit = emit; this.turn = 0; }
 
   async start() {
     this.#agents = Object.fromEntries(GROUPS.map(g => [g.id, new Agent(g, this.brain)]));
+    this.#deputies = Object.fromEntries(GROUPS.map(g => [g.id, new Agent(g, scriptedBrain)]));
+    this.covering = {};   // groups whose deputy is on duty, and what it has done
+    this.waiting = {};    // new notes a deputy cannot read, kept for its main agent
     const lines = Object.fromEntries(GROUPS.map(g => [g.id, {
-      ask: s => this.#agents[g.id].answer(s),
-      vote: (s, r) => this.#agents[g.id].vote(s, r),
-      consider: () => this.#agents[g.id].consider(),
+      ask: async s => { const a = await this.#onDuty(g.id).answer(s); this.covering[g.id]?.push(`said ${a.yes ? 'yes' : 'no'} to ${say(s)}`); return a; },
+      vote: async (s, r) => { const v = await this.#onDuty(g.id).vote(s, r); this.covering[g.id]?.push(`${v.ok ? 'accepted' : 'refused'} ${say(s)}`); return v; },
+      consider: () => this.#onDuty(g.id).consider(),
     }]));
     this.seals = {};
     for (const g of GROUPS) this.seals[g.id] = [await this.#agents[g.id].read(NOTES[g.id], READY[g.id])];
-    this.desk = new Coordinator({ groups: GROUPS, lines, voice: this.brain, emit: e => this.emit(e) });
+    this.desk = new Coordinator({ groups: GROUPS, lines, voice: this.brain, emit: e => this.#say(e) });
     this.history = [];
     this.emit({ type: 'reset' });
     this.#mark('Original bookings');
     this.emit(this.view());
+  }
+
+  #onDuty(id) { return (this.covering[id] ? this.#deputies : this.#agents)[id]; }
+  #say(e) { this.emit(this.covering[e.from] ? { ...e, deputy: true } : e); }
+
+  #stepIn(id) {
+    const g = GROUPS.find(g => g.id === id), held = this.desk.deal[id];
+    this.#agents[id].appointDeputy(this.#deputies[id]);
+    this.covering[id] = [];
+    this.#say({ type: 'handover', from: id, to: 'negotiator', text: `I am ${g.name}'s deputy, a simple assistant without AI. We keep ${held.length ? say(held) : 'our place'}. I can answer yes or no. New needs and bargaining wait for our main agent.` });
   }
 
   #truth(id, slots) { return resultFor(this.#agents[id].openForAudience().terms, slots); }
@@ -66,7 +79,7 @@ export class Game {
   view() {
     const d = this.desk;
     return {
-      type: 'state', now: d.now, broken: [...d.broken], away: [...d.away], used: { ...d.used }, deal: structuredClone(d.deal),
+      type: 'state', now: d.now, broken: [...d.broken], away: [...d.away], covering: Object.keys(this.covering), waiting: Object.keys(this.waiting), used: { ...d.used }, deal: structuredClone(d.deal),
       groups: GROUPS.map(g => ({ ...g, result: this.#truth(g.id, d.deal[g.id]), ...this.#agents[g.id].openForAudience(), seal: this.seals[g.id].at(-1) })),
       history: structuredClone(this.history), violations: checkDeal(d.deal, d.lookup()).length, questions: d.questions, learned: d.learned(), total: 21 * GROUPS.length,
       brain: { live: this.brain.live, label: this.brain.label },
@@ -106,32 +119,62 @@ export class Game {
     if (what === 'corrupt') return this.#run({ do: 'note', id: 'boreal', text: NOTES.borealCorrupt });
     if (what === 'audit') return this.#audit();
     if (!group) throw new Error('Unknown group.');
+    // Only the main agent drops out. Its deputy keeps the group's promises, so
+    // the schedule does not change.
+    if (what === 'main') {
+      if (d.away.includes(id)) return this.#run({ do: 'away', id });
+      if (!this.covering[id]) {
+        news(`${name}'s main agent went offline.`);
+        return this.#stepIn(id);
+      }
+      const done = this.covering[id];
+      this.#say({ type: 'handover', from: id, to: id, text: `Welcome back. While you were away I ${done.length ? done.join(', then ') : 'was asked nothing'}. We have ${d.deal[id].length ? say(d.deal[id]) : 'no slots'}.${this.waiting[id] ? ' A new note is waiting for you, because reading it is your job.' : ''} Over to you.` });
+      const note = this.waiting[id];
+      delete this.covering[id]; delete this.waiting[id];
+      news(`${name}'s main agent is back in charge.`);
+      return note && this.#run({ do: 'note', id, text: note });
+    }
     if (what === 'away') {
       const back = d.away.includes(id);
+      const note = this.waiting[id];
+      delete this.covering[id]; if (back) delete this.waiting[id];
       d.away = back ? d.away.filter(a => a !== id) : [...d.away, id];
-      news(back ? `${name} is back online. It can take back slots that have not started.` : `${name} went offline. Its unstarted slots are open for takeover.`);
-      return resolve(back ? `${name} back` : `${name} offline`);
+      news(back ? `${name} is back online. It can take back slots that have not started.` : `The whole ${name} group is out, deputy included. Its unstarted slots are open for takeover.`);
+      await resolve(back ? `${name} back` : `${name} group out`);
+      return back && note && this.#run({ do: 'note', id, text: note });
     }
     if (what === 'note') {
       const note = String(text || '').trim().slice(0, 700);
       if (note.length < 10) throw new Error('Write a sentence or two about what the group needs.');
       if (d.away.includes(id)) throw new Error(`${name} is offline. Bring it back first.`);
+      if (this.covering[id]) {
+        this.waiting[id] = note;
+        return this.#say({ type: 'handover', from: id, to: id, text: 'A new note came in. I am only an assistant and cannot read notes, so it waits for our main agent. Until then I keep to what we agreed.' });
+      }
       this.emit({ type: 'private', from: id, text: `${name}'s agent is reading its new note. Only ${name} can see it.` });
       let seal;
       try { seal = await this.#agents[id].read(note); } catch (e) {
         if (this.brain.scripted) throw e;
         // The AI failed. Use the simple reader if it can cope, and say so.
-        let terms; try { terms = readByPattern(note); } catch { throw new Error('The agent could not work out that note. Try naming the slots, such as "slots 2 to 5".'); }
+        let terms; try { terms = readByPattern(note); } catch {
+          // With no AI and a note the simple reader cannot handle, the deputy
+          // steps in by itself and the note waits.
+          this.waiting[id] = note;
+          news(`${name}'s main agent could not read its new note. Bring it back online to try again.`);
+          return this.#stepIn(id);
+        }
         seal = await this.#agents[id].read(note, terms);
         news('The AI did not answer, so the simple stand-in reader read this note.');
       }
       this.seals[id].push(seal);
       const closed = [...d.broken, ...SLOTS.filter(s => s < d.now && d.used[s] !== id)];
       const w = await this.#agents[id].withdraw(d.deal[id], closed);
-      this.emit({ type: 'withdraw', from: id, to: 'negotiator', text: w.text, guarded: w.guarded });
+      this.#say({ type: 'withdraw', from: id, to: 'negotiator', text: w.text, guarded: w.guarded });
       d.changed(id, w);
       return resolve(`${name}'s needs changed`);
     }
+    // A deputy keeps promises. It does not bargain for more or give slots away.
+    if (['plead', 'counter'].includes(what) && this.covering[id]) throw new Error(`${name}'s deputy can keep promises but not bargain. Bring the main agent back first.`);
     if (what === 'plead') {
       const plea = String(text || '').trim().slice(0, 500);
       if (!plea) throw new Error('Write what the group should say.');

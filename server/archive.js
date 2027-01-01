@@ -6,7 +6,7 @@
 // live in memory and disappear when the server restarts.
 import { randomUUID } from 'node:crypto';
 
-const KEEP = ['news', 'ask', 'answer', 'propose', 'vote', 'deal', 'plea', 'sorted', 'bouncer', 'withdraw', 'audit', 'counter', 'request'];
+const KEEP = ['news', 'ask', 'answer', 'propose', 'vote', 'deal', 'plea', 'sorted', 'bouncer', 'withdraw', 'audit', 'counter', 'request', 'handover'];
 const env = n => (process.env[n] || '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();
 const MAX = 500;
 
@@ -34,8 +34,8 @@ export class Archive {
     return {
       event(e) {
         if (!KEEP.includes(e.type) || s.events.length >= 600) return;
-        const { type, from, to, text, slots, yes, kind: sort, deal, results, because, whys, tried } = e;
-        s.events.push({ at: Date.now(), type, from, to, text: String(text || '').slice(0, 600), slots, yes, sort, deal: deal && structuredClone(deal), results: results && { ...results }, because, whys: whys && { ...whys }, tried });
+        const { type, from, to, text, slots, yes, kind: sort, deal, results, because, whys, tried, deputy } = e;
+        s.events.push({ at: Date.now(), type, from, to, text: String(text || '').slice(0, 600), slots, yes, sort, deal: deal && structuredClone(deal), results: results && { ...results }, because, whys: whys && { ...whys }, tried, deputy });
         if (type === 'deal') count('deals'); if (type === 'ask') count('questions'); if (type === 'plea') count('pleas'); if (type === 'counter') count('counters');
         save();
       },

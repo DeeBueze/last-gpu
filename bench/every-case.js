@@ -70,7 +70,7 @@ if (!isMainThread) {
     const out = { cases: 0, worse: 0, invalid: 0, mostQuestions: 0 };
     await PARTS[part](first, out); parentPort.postMessage({ part, out });
   });
-} else {
+} else if (process.argv[1].endsWith("every-case.js")) {
   const began = Date.now(), total = { needs: needs.length }, jobs = Object.keys(PARTS).flatMap(part => needs.map((_, first) => ({ part, first })));
   await Promise.all(cpus().map(() => new Promise((done, fail) => {
     const w = new Worker(new URL(import.meta.url)), next = () => { const j = jobs.shift(); if (j) w.postMessage(j); else { w.terminate(); done(); } };
@@ -85,3 +85,4 @@ if (!isMainThread) {
   console.log(JSON.stringify(total, null, 1), `\n${Math.round((Date.now() - began) / 1000)} seconds`);
   writeFileSync(new URL('../public/every-case.json', import.meta.url), JSON.stringify(total, null, 1));
 }
+export { needs, fits, desk, check, PARTS };

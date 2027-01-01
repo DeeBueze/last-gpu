@@ -23,7 +23,7 @@ export async function post(path, data) {
 // One line of a conversation. names maps ids to group names, tones to colours.
 const ROLES = { planner: 'Planner', negotiator: 'Negotiator', bouncer: 'Bouncer', lab: 'Lab' };
 export function line(e, names, tones = {}) {
-  return `<li class="${esc(e.type)}"><span class="from"><i class="${esc(tones[e.from] || '')}"></i>${esc(names[e.from] || ROLES[e.from] || '')}${e.type === 'plea' ? ' argues' : e.type === 'deal' ? ', final deal' : ''}</span>${esc(e.text)}</li>`;
+  return `<li class="${esc(e.type)}"><span class="from"><i class="${esc(tones[e.from] || '')}"></i>${esc(names[e.from] || ROLES[e.from] || '')}${e.deputy ? "'s deputy" : ''}${e.type === 'plea' ? ' argues' : e.type === 'deal' ? ', final deal' : ''}</span>${esc(e.text)}</li>`;
 }
 
 // Who got what, as a list anyone can read. Clock times first when there are any.

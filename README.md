@@ -47,13 +47,31 @@ A group can answer a deal with "not this, but these slots would work", by pickin
 
 The current deal already has the best fairness score, so a counteroffer can only choose between equally fair schedules. The AI can understand an offer, but it cannot approve one.
 
+## What happens when someone goes offline
+
+Each group in the demo has a main agent, which uses AI, and a deputy, which does not.
+
+| | Main agent (AI) | Deputy (simple code) |
+|---|---|---|
+| Reads the private note | Yes | No. It gets only the usable slots and what a full run takes |
+| Keeps the group's slots and answers yes or no | Yes | Yes |
+| Handles a new note or changed needs | Yes | No, they wait |
+| Objects or makes counteroffers | Yes | No |
+
+- **Main agent offline:** the deputy steps in and the schedule stays as it is. When the main agent returns, the deputy hands over what it was asked, what it agreed and what is waiting. The deputy also steps in by itself if the AI cannot read a new note and the simple reader cannot either.
+- **Whole group out:** the slots it has not started are shared among the others. If it returns, it can get back only slots that have not run.
+
+The deputy and the secretary do different jobs. A deputy speaks for one group. The secretary decides between groups.
+
+In live rooms there is no separate deputy. A group's agent keeps answering while the phone is away, and "I can't make it" means the whole group is out.
+
 ## Why the deals are the fairest possible
 
 The secretary assumes the best about anything it has not asked. It ranks every way to share the open slots on that basis. When the top schedule depends on no unknown answer, its score is real, and no other schedule can beat it, because every other score was already counted as high as it could be. This holds if agents answer truthfully, and if "fairest" means the brief's three rules, in order.
 
 `npm run every-case` checks that the code does this. It tries every case of three kinds, not a sample. A "need" is any set of usable slots, plus whether a full result takes any two slots, two in a row, or is impossible. There are 158 that differ.
 
-CASES
+The full run is still in progress, so there are no results to report yet.
 
 The counteroffer rules are checked on 400 random labs, not on every case.
 

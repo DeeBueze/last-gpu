@@ -33,10 +33,10 @@ function draw(e) {
   if (!e.text) return;
   const li = document.createElement('li'), g = ['atlas', 'boreal', 'cobalt'].includes(e.from);
   li.className = e.type;
-  li.innerHTML = `<span class="from"><i class="${g ? e.from : ''}"></i>${e.type === 'error' ? 'Not possible' : NAMES[e.from] || ''}${e.type === 'plea' ? ' argues' : e.type === 'counter' ? ' makes a counteroffer' : e.type === 'deal' ? ', final deal' : e.type === 'private' ? ', in private' : ''}</span>${esc(e.text)}${e.guarded ? '<div class="guard">The privacy guard replaced a sentence that hinted at the private note.</div>' : ''}`;
+  li.innerHTML = `<span class="from"><i class="${g ? e.from : ''}"></i>${e.type === 'error' ? 'Not possible' : NAMES[e.from] || ''}${e.deputy ? "'s deputy" : ''}${e.type === 'plea' ? ' argues' : e.type === 'counter' ? ' makes a counteroffer' : e.type === 'deal' ? ', final deal' : e.type === 'private' ? ', in private' : ''}</span>${esc(e.text)}${e.guarded ? '<div class="guard">The privacy guard replaced a sentence that hinted at the private note.</div>' : ''}`;
   $('log').append(li);
   $('log').scrollTop = $('log').scrollHeight;
-  $('saying').textContent = `${NAMES[e.from] || 'Not possible'}: ${e.text}`;
+  $('saying').textContent = `${NAMES[e.from] || 'Not possible'}${e.deputy ? "'s deputy" : ''}: ${e.text}`;
   // Light up the line to whichever group is being spoken to, or is speaking.
   const on = [e.from, e.to].filter(x => ['atlas', 'boreal', 'cobalt'].includes(x));
   document.querySelectorAll('#wires path').forEach(p => p.classList.toggle('on', on.includes(p.dataset.id) || (e.to === 'all' && e.type !== 'news')));
@@ -64,10 +64,10 @@ function render() {
 
   const peek = $('peek').checked;
   $('groups').innerHTML = s.groups.map(g => {
-    const off = s.away.includes(g.id);
-    return `<article class="card ${off ? 'off' : ''}" data-id="${g.id}"><div class="who"><span class="tag ${g.id}">${g.name}</span><b>${off ? 'Offline. ' : ''}${RESULT[g.result]}${s.deal[g.id].length ? `, slot${s.deal[g.id].length > 1 ? 's' : ''} ${s.deal[g.id].join(' and ')}` : ''}</b></div>
-    <div class="note">${peek ? esc(g.note) : 'Private note hidden.'}<small>${peek ? `Agent's reading: slots ${g.terms.usable.join(', ')}; full run needs ${{ any: 'any two', consecutive: 'two in a row', never: 'more than it can get' }[g.terms.full]}. ` : ''}Seal ${g.seal.slice(0, 16)}. Past shortfalls: ${g.shortfalls}.</small></div>
-    <div class="row"><button id="away-${g.id}" data-away="${g.id}">${off ? 'Bring back online' : 'Send offline'}</button><button id="note-${g.id}" data-note="${g.id}" ${off ? 'data-stop' : ''}>Rewrite its note</button><button id="plead-${g.id}" data-plead="${g.id}" ${off ? 'data-stop' : ''}>Argue for more</button><button id="counter-${g.id}" data-counter="${g.id}" ${off ? 'data-stop' : ''}>Counteroffer</button></div></article>`;
+    const off = s.away.includes(g.id), deputy = s.covering?.includes(g.id);
+    return `<article class="card ${off ? 'off' : ''}" data-id="${g.id}"><div class="who"><span class="tag ${g.id}">${g.name}</span><b>${off ? 'Group out. ' : deputy ? 'Deputy in charge. ' : ''}${RESULT[g.result]}${s.deal[g.id].length ? `, slot${s.deal[g.id].length > 1 ? 's' : ''} ${s.deal[g.id].join(' and ')}` : ''}</b></div>
+    <div class="note">${peek ? esc(g.note) : 'Private note hidden.'}<small>${peek ? `Agent's reading: slots ${g.terms.usable.join(', ')}; full run needs ${{ any: 'any two', consecutive: 'two in a row', never: 'more than it can get' }[g.terms.full]}. ` : ''}Seal ${g.seal.slice(0, 16)}. Past shortfalls: ${g.shortfalls}.</small>${deputy ? `<small><b>A deputy is in charge.</b> It is a simple assistant, not AI. It keeps the slots and answers yes or no. ${s.waiting.includes(g.id) ? 'A new note is waiting for the main agent.' : 'New notes and bargaining wait for the main agent.'}</small>` : ''}</div>
+    <div class="row"><button id="away-${g.id}" data-main="${g.id}">${off || deputy ? 'Bring back online' : 'Send offline'}</button>${deputy ? `<button id="out-${g.id}" data-away="${g.id}">Send deputy offline too</button>` : ''}<button id="note-${g.id}" data-note="${g.id}" ${off ? 'data-stop' : ''}>Rewrite its note</button>${deputy ? '' : `<button id="plead-${g.id}" data-plead="${g.id}" ${off ? 'data-stop' : ''}>Argue for more</button><button id="counter-${g.id}" data-counter="${g.id}" ${off ? 'data-stop' : ''}>Counteroffer</button>`}</div></article>`;
   }).join('');
 
   wires();
@@ -84,7 +84,7 @@ function buttons() {
   document.querySelectorAll('header button, #slots button, #groups button').forEach(b => { b.disabled = stop || b.hasAttribute('data-past') || b.hasAttribute('data-stop'); });
   if (!state) return;
   if (state.now > 4 || state.broken.includes(4)) $('b-outage').disabled = true;
-  if (state.away.includes('boreal') || state.groups[1].note.includes('checkpoint is corrupt')) $('b-corrupt').disabled = true;
+  if (state.away.includes('boreal') || state.groups[1].note.includes('checkpoint is corrupt') || state.waiting?.includes('boreal')) $('b-corrupt').disabled = true;
   if (state.now > 6) $('b-tick').disabled = true;
   $('b-reset').disabled = busy;
 }
@@ -121,6 +121,7 @@ $('peek').onchange = () => state && render();
 $('slots').onclick = e => { const b = e.target.closest('button'); if (b) go({ do: 'outage', slot: +b.dataset.slot }); };
 $('groups').onclick = e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
+  if (d.main) go({ do: 'main', id: d.main });
   if (d.away) go({ do: 'away', id: d.away });
   if (d.note) ask('note', d.note);
   if (d.plead) ask('plead', d.plead);

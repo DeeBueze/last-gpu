@@ -191,3 +191,62 @@ test('privacy: an explanation never claims to know why a group needs its slots',
   for (const e of r.log.filter(e => e.type === 'deal')) assert.ok(!/checkpoint|corrupt|licen|operator|exam|pause|in a row|consecutive/i.test(JSON.stringify([e.text, e.whys, e.because])));
   assert.ok(NOTES.borealCorrupt.includes('checkpoint'));
 });
+
+// ---------- deputies ----------
+const offline = id => ({ do: 'main', id });
+test('deputy: the main agent drops out and the schedule does not move', async () => {
+  for (const g of GROUPS) {
+    const r = await demo([{ do: 'outage', slot: 4 }, offline(g.id)]);
+    assert.deepEqual(r.deal, { atlas: [1, 2], boreal: [3, 5], cobalt: [6] });
+    assert.equal(r.game.desk.away.length, 0);
+  }
+});
+
+test('deputy: it answers for the group, reaches the same deals, and hands over what it did', async () => {
+  const r = await demo([offline('boreal'), { do: 'outage', slot: 4 }, offline('boreal'), { do: 'corrupt' }, { do: 'audit' }]);
+  assert.deepEqual(r.deal, { atlas: [1], boreal: [2, 3], cobalt: [5, 6] });
+  assert.ok(r.log.some(e => e.type === 'answer' && e.from === 'boreal' && e.deputy));
+  assert.match(r.log.filter(e => e.type === 'handover').at(-1).text, /While you were away I said yes to slots 3 and 5, then accepted slots 3 and 5.*We have slots 3 and 5/);
+  assert.equal(r.log.find(e => e.type === 'audit').ok, true, 'the audit covers the deputy');
+  assert.equal(r.log.filter(e => e.type === 'error').length, 0);
+});
+
+test('deputy: it uses no AI, cannot read a new note, and leaves it for the main agent', async () => {
+  const calls = [], brain = { ...scriptedBrain, scripted: false, live: true, readNote: async (n, t) => { calls.push(n); return scriptedBrain.readNote(n, t); }, speak: async n => { calls.push(n); return {}; } };
+  const go = [{ do: 'outage', slot: 4 }, offline('boreal')], r = await demo(go, brain);
+  calls.length = 0;
+  await r.game.act({ do: 'corrupt' }); await r.game.act({ do: 'outage', slot: 6 });
+  assert.ok(!calls.includes('Boreal')); assert.deepEqual(r.game.view().waiting, ['boreal']);
+  await r.game.act({ do: 'outage', slot: 6 }); await r.game.act(offline('boreal'));
+  assert.ok(calls.includes('Boreal'), 'the main agent reads it on return');
+  assert.deepEqual(r.game.desk.deal, { atlas: [1], boreal: [2, 3], cobalt: [5, 6] }); assert.deepEqual(r.game.view().waiting, []);
+});
+
+test('deputy: it steps in by itself when the AI cannot read a note', async () => {
+  let up = false;
+  const brain = { ...scriptedBrain, scripted: false, live: true, readNote: async () => { if (!up) throw new Error('503'); return { usable: [5, 6], full: 'any' }; } };
+  const r = await demo([{ do: 'note', id: 'cobalt', text: 'After lunch only, whatever works' }], brain);
+  assert.deepEqual(r.game.view().covering, ['cobalt']); assert.deepEqual(r.game.desk.deal.cobalt, [5, 6]);
+  up = true; await r.game.act(offline('cobalt'));
+  assert.deepEqual([r.game.view().covering, r.game.view().waiting], [[], []]);
+});
+
+test('deputy: it cannot bargain or give slots away', async () => {
+  const r = await demo([{ do: 'outage', slot: 4 }, offline('cobalt'), { do: 'counter', id: 'cobalt', slots: [5, 6] }, { do: 'plead', id: 'cobalt', text: 'More' }]);
+  assert.equal(r.log.filter(e => e.type === 'error' && /not bargain/.test(e.text)).length, 2);
+  assert.deepEqual(r.deal.cobalt, [6]);
+});
+
+test('deputy: if the whole group is out, its unstarted slots are shared, and returned later', async () => {
+  const out = [{ do: 'outage', slot: 4 }, offline('atlas'), { do: 'away', id: 'atlas' }];
+  assert.deepEqual((await demo(out)).deal, { atlas: [1], boreal: [2, 3], cobalt: [5, 6] });
+  const back = await demo([...out, offline('atlas')]);
+  assert.deepEqual(back.deal, { atlas: [1, 2], boreal: [3, 5], cobalt: [6] });
+  assert.deepEqual(back.game.view().covering, []);
+});
+
+test('deputy: nothing it says gives the note away, even with a leaky AI', async () => {
+  const seen = [], { log } = await demo([{ do: 'note', id: 'atlas', text: SECRET }, offline('atlas'), { do: 'outage', slot: 4 }, { do: 'outage', slot: 2 }, offline('atlas')], gossip(seen));
+  assert.ok(log.some(e => e.type === 'handover'));
+  assert.ok(!HINTS.test(JSON.stringify([seen, log.filter(e => e.type !== 'state')])));
+});
