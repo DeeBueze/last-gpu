@@ -7,6 +7,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Game } from '../public/core/game.js';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { addressOf } from './address.js';
 import { Budget } from './budget.js';
 import { Archive } from './archive.js';
 import { Room, newCode } from './room.js';
@@ -30,9 +31,6 @@ await wakeAI();
 const number = (name, usual) => Number(process.env[name]) > 0 ? Number(process.env[name]) : usual;
 const budget = new Budget({ perVisitor: number('AI_CALLS_PER_VISITOR_HOUR', 400), perDay: number('AI_CALLS_PER_DAY', 6000) });
 const MAX_VISITORS = 200, MAX_PER_ADDRESS = 20, KEEP = 10 * 60e3;
-// Behind a host's proxy the visitor's address is in this header. It can be
-// faked, which is why the daily limit for everyone exists as well.
-const addressOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim().slice(0, 64);
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.woff2': 'font/woff2', '.txt': 'text/plain' };
 const visitors = new Map();
@@ -81,7 +79,7 @@ const server = createServer(async (req, res) => {
     url = new URL(req.url, 'http://x'); sid = url.searchParams.get('sid') || '';
     res.setHeader('x-content-type-options', 'nosniff');
     if (url.pathname === '/api/health') await wakeAI();
-    if (url.pathname === '/api/health') return send(res, 200, { live: brain.live, label: brain.label, history: archive.lasting ? archive.problem || 'kept' : 'lost on restart', ...(brain.live ? troubles() && { recent: troubles() } : { reason: problems() }) });
+    if (url.pathname === '/api/health') return send(res, 200, { live: brain.live, label: brain.label, history: archive.lasting ? archive.problem || 'kept' : 'lost on restart', limits: addressOf.source(req), ...(brain.live ? troubles() && { recent: troubles() } : { reason: problems() }) });
     if (url.pathname.startsWith('/api/room/') || url.pathname === '/api/history') {
       const address = addressOf(req);
       try {

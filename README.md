@@ -216,6 +216,7 @@ Public messages from the demo and from rooms are saved, and visitors are told so
 | `server/room.js` | Live rooms for real groups. |
 | `server/archive.js` | Saves public conversations. |
 | `server/budget.js` | The limits on AI use. |
+| `server/address.js` | Whose request this is, for the limits. |
 | `public/style.css` | All colours and layout. |
 
 ## Check it

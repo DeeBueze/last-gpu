@@ -1,4 +1,4 @@
-# Tells Render how to host this project. The AI key is asked for, never stored here.
+# Tells Render how to host this project. The keys are asked for, never stored here.
 services:
   - type: web
     name: last-gpu
@@ -11,5 +11,17 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # One AI key is enough. The live site uses Gemini.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
       - key: MISTRAL_API_KEY
+        sync: false
+      # Optional: the study page, and saved sessions that survive a restart.
+      - key: HISTORY_PASSWORD
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
         sync: false
