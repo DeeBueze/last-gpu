@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The last GPU</title>
+<meta name="claude:search" content="A live simulation of three research groups, Atlas, Boreal and Cobalt, sharing one GPU with six one-hour slots. Take a slot offline, change a group's private note, or send a group offline, and watch a coordinator negotiate a new fair schedule through yes/no questions. Shows a slot calendar, a conversation log, a scorecard and benchmark results.">
+<link rel="stylesheet" href="style.css">
+<script>try{document.documentElement.dataset.look=localStorage.getItem('look')||'dark'}catch{document.documentElement.dataset.look='dark'}</script>
+</head>
+<body>
+<nav>
+  <strong>The last GPU</strong>
+  <p id="mode" role="status">Starting…</p>
+  <button id="look" type="button" aria-label="Switch between light and dark mode"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span id="look-name">Light mode</span></button>
+</nav>
+<header>
+  <h1>Who gets the last GPU?</h1>
+  <p class="lead">Three groups were each promised two hours. A secretary shares out what is left, fairly, without reading anyone's private notes.</p>
+  <div class="row" id="controls">
+    <button id="b-outage" class="main">Take slot 4 offline</button>
+    <button id="b-corrupt" class="main">Corrupt Boreal's checkpoint</button>
+    <button id="b-tick">Run the next slot</button>
+    <button id="b-audit">Open the sealed notes</button>
+    <button id="b-replay" hidden>Play recorded AI run</button>
+    <button id="b-reset">Reset</button>
+  </div>
+</header>
+
+<main class="band">
+  <div id="stage">
+    <section id="desk" aria-label="The secretary's calendar">
+      <div class="bar-top"><b>The secretary</b><span id="saying">Ready</span></div>
+      <div id="slots" aria-label="The six GPU slots"></div>
+      <p id="verdict" aria-live="polite"></p>
+    </section>
+    <svg id="wires" aria-hidden="true"></svg>
+    <div id="groups"></div>
+  </div>
+  <label class="check"><input type="checkbox" id="peek" checked> Show private notes to the audience</label>
+
+  <div class="talk">
+    <section class="card"><h2>The negotiation</h2><ol id="log" tabindex="0" aria-label="Messages"></ol></section>
+    <section class="card glow" aria-label="Scorecard"><h2>Is the deal fair?</h2><div id="score"></div></section>
+  </div>
+</main>
+
+<section class="band">
+  <h2>Before and after each change</h2>
+  <div class="scroll card"><table id="history"><thead><tr><th>Moment</th><th>Atlas</th><th>Boreal</th><th>Cobalt</th><th>Served</th><th>Full</th><th>Past shortfalls repaid</th><th>Best possible?</th><th>If nobody replanned</th><th>Questions so far</th></tr></thead><tbody></tbody></table></div>
+  <p class="small">"Past shortfalls repaid" is the brief's tie-break: the earlier limited results of the groups now getting full ones. "Best possible" compares against a planner that can see every private note.</p>
+</section>
+
+<section class="band" id="proof" hidden>
+  <h2 id="proof-title"></h2>
+  <div class="cols">
+    <div id="bars" class="card"></div>
+    <div id="facts" class="card"></div>
+  </div>
+</section>
+
+<section class="band">
+  <h2>How a decision is made</h2>
+  <div class="steps">
+    <div><h3>Each agent reads its own note</h3><p>AI turns a note in everyday words into what that group can use. The note stays with the agent. Only a sealed fingerprint is shared.</p></div>
+    <div><h3>The planner asks yes or no</h3><p>Ordinary code ranks every schedule by the lab's three rules. It asks only when an answer could change the winner.</p></div>
+    <div><h3>The negotiator explains</h3><p>AI puts the deal to the groups and sorts out objections. It has no way to book a slot, so nobody can talk it into one.</p></div>
+    <div><h3>The bouncer checks</h3><p>Before publishing, code refuses double bookings, dead slots and any change to an hour already used.</p></div>
+  </div>
+</section>
+
+<dialog id="dlg"><form method="dialog" id="dlg-form">
+  <h2 id="dlg-title"></h2><p id="dlg-help"></p>
+  <label for="dlg-text" id="dlg-label"></label>
+  <textarea id="dlg-text" rows="6" maxlength="600"></textarea>
+  <div class="row"><button class="main" value="ok">Send</button><button value="no" formnovalidate>Cancel</button></div>
+</form></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

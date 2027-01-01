@@ -1,0 +1,15 @@
+{
+ "model": "mistral-medium-latest",
+ "notesRead": 18,
+ "notesRight": 18,
+ "labs": 24,
+ "ours": {
+  "matchesIdeal": 100,
+  "invalid": 0
+ },
+ "chatOnly": {
+  "matchesIdeal": 58.3,
+  "invalid": 0,
+  "leakyMessages": 11.8
+ }
+}

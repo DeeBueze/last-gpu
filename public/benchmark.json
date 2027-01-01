@@ -1,0 +1,42 @@
+{
+ "labs": 1000,
+ "rounds": 3000,
+ "rows": {
+  "perfect": {
+   "matchesIdeal": 100,
+   "groupsServed": 2.74,
+   "fullResults": 1.72,
+   "shortfallsRepaid": 2.98
+  },
+  "ours": {
+   "matchesIdeal": 100,
+   "groupsServed": 2.74,
+   "fullResults": 1.72,
+   "shortfallsRepaid": 2.98
+  },
+  "firstCome": {
+   "matchesIdeal": 58,
+   "groupsServed": 2.62,
+   "fullResults": 1.63,
+   "shortfallsRepaid": 2.46
+  },
+  "crossOut": {
+   "matchesIdeal": 60.6,
+   "groupsServed": 2.66,
+   "fullResults": 1.55,
+   "shortfallsRepaid": 2.61
+  }
+ },
+ "invalidDeals": 0,
+ "questionsPerRound": 2.8,
+ "roundsWithNoQuestion": 44.8,
+ "shareOfPrivateAnswersLearned": 12.2,
+ "lying": {
+  "labs": 200,
+  "groupsTried": 600,
+  "groupsWhoCouldGain": 0.3,
+  "gainByFakingAChange": 6.7,
+  "storiesTried": 19200,
+  "storiesThatPaid": 0.1
+ }
+}
