@@ -5,7 +5,7 @@ HackOrbit, Problem 5. Three AI agents share one GPU after a slot goes offline. A
 ## Run it
 
 1. Install [Node.js](https://nodejs.org), version 22 or newer.
-2. Copy `.env.example`, name the copy `.env`, and paste an OpenAI, Gemini or Mistral key after its name. One is enough. With more than one, the next takes over if the first fails.
+2. Copy `.env.example`, name the copy `.env`, and paste an OpenAI, Gemini or Mistral key after its name. One is enough. With more than one, the next takes over if the first fails. A Gemini key covers three models, because free ones are sometimes busy for a few seconds.
 3. On Windows, double-click `start.bat`. On a Mac or Linux, run `sh start.sh` in this folder.
 4. Open http://localhost:3000
 

@@ -14,14 +14,14 @@ import { scriptedBrain } from '../public/core/scripted-brain.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), pub = join(root, 'public');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
-const { aiBrain, chat, problems } = await import('./ai.js');
+const { aiBrain, chat, problems, troubles } = await import('./ai.js');
 
-// Try the keys before using them. If none works, try again a minute later.
+// Try the keys before using them. If none works, try again a little later.
 let brain = scriptedBrain, tried = 0, trying = null;
 function wakeAI() {
   if (aiBrain.live && brain === aiBrain) return trying;
   brain = scriptedBrain;
-  if (!aiBrain.live || Date.now() - tried < 60000) return trying;
+  if (!aiBrain.live || Date.now() - tried < 10000) return trying;
   tried = Date.now();
   return trying = chat('Reply with JSON {"ok": true}', 'ready?').then(() => { brain = aiBrain; }, () => {});
 }
@@ -81,7 +81,7 @@ const server = createServer(async (req, res) => {
     url = new URL(req.url, 'http://x'); sid = url.searchParams.get('sid') || '';
     res.setHeader('x-content-type-options', 'nosniff');
     if (url.pathname === '/api/health') await wakeAI();
-    if (url.pathname === '/api/health') return send(res, 200, { live: brain.live, label: brain.label, history: archive.lasting ? archive.problem || 'kept' : 'lost on restart', ...(!brain.live && { reason: problems() }) });
+    if (url.pathname === '/api/health') return send(res, 200, { live: brain.live, label: brain.label, history: archive.lasting ? archive.problem || 'kept' : 'lost on restart', ...(brain.live ? troubles() && { recent: troubles() } : { reason: problems() }) });
     if (url.pathname.startsWith('/api/room/') || url.pathname === '/api/history') {
       const address = addressOf(req);
       try {
@@ -107,7 +107,7 @@ const server = createServer(async (req, res) => {
         if (url.pathname === '/api/room/join') return send(res, 200, { code: room.code, token: room.join(b.name, address) });
         const who = room.who(b.token);
         if (!who) return send(res, 403, { error: 'You are not in this room.' });
-        if (url.pathname === '/api/room/act') { await room.act(who, b); return send(res, 200, { ok: true }); }
+        if (url.pathname === '/api/room/act') { if (b.do === 'read') await wakeAI(); await room.act(who, b); return send(res, 200, { ok: true }); }
         return send(res, 404, { error: 'Not found' });
       } catch (e) { return send(res, e.code >= 400 ? e.code : 400, { error: e.message }); }
     }

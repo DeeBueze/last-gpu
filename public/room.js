@@ -91,11 +91,12 @@ function mine() {
   if (s.me.draft) {
     const d = s.me.draft;
     open = null;
-    box.innerHTML = `<h2>${d.by !== 'you' ? 'Did your agent get this right?' : 'Choose what you need'}</h2><p>${d.by !== 'you' ? 'Fix anything that is wrong. Only you can see this.' : 'The AI could not read your note, so pick by hand. Only you can see this.'}</p>
+    box.innerHTML = `<h2>${d.by !== 'you' ? 'Did your agent get this right?' : 'Choose what you need'}</h2><p>${d.by === 'ai' ? 'Fix anything that is wrong.' : d.by === 'script' ? 'The AI could not read it this time, so this is a simple guess. Check it carefully.' : 'The AI could not read your note this time. Pick by hand, or let it try again.'} Only you can see this.</p>
       <fieldset><legend>Slots you could use</legend><div class="picks">${s.times.map((t, i) => `<label><input type="checkbox" name="use" id="use${i + 1}" value="${i + 1}" ${d.usable.includes(i + 1) ? 'checked' : ''}><span>${i + 1}<small>${esc(t)}</small></span></label>`).join('')}</div></fieldset>
       <fieldset><legend>For a full result, two slots</legend><label class="check"><input type="radio" name="full" id="full-any" value="any" ${d.full === 'any' ? 'checked' : ''}> can have a gap between them</label><label class="check"><input type="radio" name="full" id="full-row" value="consecutive" ${d.full !== 'any' ? 'checked' : ''}> must be one after the other</label></fieldset>
-      <div class="row"><button type="button" class="main" id="yes">That's right</button><button type="button" id="again">Start over</button></div>`;
+      <div class="row"><button type="button" class="main" id="yes">That's right</button><button type="button" id="again">Start over</button>${d.by !== 'ai' ? '<button type="button" id="retry">Let the AI try again</button>' : ''}</div>`;
     $('yes').onclick = () => go({ do: 'confirm', usable: [...document.querySelectorAll('[name=use]:checked')].map(x => +x.value), full: document.querySelector('[name=full]:checked').value });
+    if ($('retry')) $('retry').onclick = () => go({ do: 'read', text: d.note });
     $('again').onclick = () => { open = 'note'; go({ do: 'cancel' }); };
     return;
   }
@@ -103,7 +104,7 @@ function mine() {
   if (me.ready && s.phase === 'lobby' && open !== 'note') open = null;
   if (s.phase === 'done') open = null;
   if (open === 'note') {
-    box.innerHTML = `<h2>${esc(me.name)}, what do you need?</h2><p>Write it the way you would say it. Only your own agent reads this.</p><label for="note" class="sr">Your private note</label><textarea id="note" rows="5" maxlength="700" placeholder="Example: We are free until noon. Our job cannot be paused, so we would like two hours together."></textarea><div class="row"><button type="button" class="main" id="read">Let my agent read it</button>${s.me.terms ? '<button type="button" id="back">Cancel</button>' : ''}</div>`;
+    box.innerHTML = `<h2>${esc(me.name)}, what do you need?</h2><p>Write it the way you would say it. No other group sees it, and it is not saved. An outside AI service does the reading, so leave out anything truly secret.</p><label for="note" class="sr">Your private note</label><textarea id="note" rows="5" maxlength="700" placeholder="Example: We are free until noon. Our job cannot be paused, so we would like two hours together."></textarea><div class="row"><button type="button" class="main" id="read">Let my agent read it</button>${s.me.terms ? '<button type="button" id="back">Cancel</button>' : ''}</div>`;
     $('note').value = typed ?? s.me.note;
     $('read').onclick = () => go({ do: 'read', text: $('note').value });
     if ($('back')) $('back').onclick = () => { open = null; mine(); lock(); };

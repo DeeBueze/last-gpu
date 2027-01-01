@@ -2,6 +2,7 @@
 // It uses the same agents, planner and bouncer as the demo.
 import { randomBytes } from 'node:crypto';
 import { SLOTS, FULL } from '../public/core/rules.js';
+import { readByPattern } from '../public/core/scripted-brain.js';
 import { Agent } from '../public/core/agent.js';
 import { Coordinator } from '../public/core/coordinator.js';
 
@@ -125,7 +126,10 @@ export class Room {
       if (note.length < 5) throw new Error('Write a sentence about when you can use it.');
       m.draft = { note, usable: [], full: 'any', by: 'you' };
       const brain = brainFor(this, m.address), by = brain.live ? 'ai' : 'script';
-      try { m.draft = { note, ...await brain.readNote(m.name, note, this.times), by }; } catch { /* they pick by hand instead */ }
+      // If the AI fails, try the simple reader, and after that they pick by hand.
+      try { m.draft = { note, ...await brain.readNote(m.name, note, this.times), by }; } catch {
+        try { m.draft = { note, ...readByPattern(note), by: 'script' }; } catch { /* by hand */ }
+      }
       return;
     }
     if (a.do === 'confirm') {

@@ -30,6 +30,22 @@ test('a model that rejects the extra settings is asked again without them', asyn
   assert.deepEqual(Object.keys(bodies[1]), ['model', 'messages']);
 });
 
+test('a busy Gemini model hands over to another, and is not written off', async () => {
+  delete process.env.OPENAI_API_KEY;
+  const used = [];
+  globalThis.fetch = async (_, o) => { used.push(JSON.parse(o.body).model); return used.length === 1 ? reply(503, '') : reply(200, '{"ok": 1}'); };
+  assert.deepEqual(await chat('s', 'u'), { ok: 1 });
+  assert.equal(new Set(used).size, 2);
+  assert.ok(aiBrain.live);
+});
+
+test('if every model is busy at once, it waits a moment and tries again', async () => {
+  let n = 0;
+  globalThis.fetch = async () => ++n <= 3 ? reply(503, '') : reply(200, '{"ok": 1}');
+  assert.deepEqual(await chat('s', 'u'), { ok: 1 });
+  assert.equal(n, 4);
+});
+
 test('when every service fails, the label is honest and pleas are still sorted', async () => {
   globalThis.fetch = async () => reply(429, '');
   assert.equal((await aiBrain.sortPlea({ group: 'Atlas', text: 'We deserve more', slots: [1], result: 'limited' })).kind, 'wants_more');

@@ -5,6 +5,8 @@
 //
 // Any of three services will do. They are tried in this order, skipping any
 // without a key. If one fails (no credit, too busy, down), the next takes over.
+// Free Gemini models are sometimes overloaded for a few seconds, and each has its
+// own allowance, so three of them are listed.
 import { SLOTS } from '../public/core/rules.js';
 import { scriptedBrain } from '../public/core/scripted-brain.js';
 
@@ -13,15 +15,18 @@ const env = name => (process.env[name] || '').trim().replace(/^(["'])(.*)\1$/, '
 // extras: settings that save time and money. They are dropped if a model
 // turns out not to accept them. chatty: may AI also word each acceptance?
 // That is off for Gemini, whose free plan allows few calls a minute.
+const GEMINI = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 const SERVICES = [
   { name: 'OpenAI', key: 'OPENAI_API_KEY', model: () => env('OPENAI_MODEL') || 'gpt-5.4-mini', url: 'https://api.openai.com/v1/chat/completions', extras: { max_completion_tokens: 1500, reasoning_effort: 'none' }, chatty: true },
-  { name: 'Gemini', key: 'GEMINI_API_KEY', model: () => env('GEMINI_MODEL') || 'gemini-3.5-flash-lite', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', extras: { reasoning_effort: 'low' }, chatty: false },
+  ...GEMINI.map((id, i) => ({ name: 'Gemini', key: 'GEMINI_API_KEY', model: () => (!i && env('GEMINI_MODEL')) || id, url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', extras: { reasoning_effort: 'low' }, chatty: false })),
   { name: 'Mistral', key: 'MISTRAL_API_KEY', model: () => env('MISTRAL_MODEL') || 'mistral-medium-latest', url: 'https://api.mistral.ai/v1/chat/completions', extras: { max_tokens: 1500 }, chatty: true },
-].map(s => ({ ...s, downUntil: 0, plain: false, problem: '' }));
+].map(s => ({ ...s, downUntil: 0, busyUntil: 0, plain: false, problem: '' }));
 
 const withKey = () => SERVICES.filter(s => env(s.key));
-const ready = () => withKey().filter(s => Date.now() >= s.downUntil);
-export const problems = () => withKey().map(s => `${s.name}: ${s.problem || 'not tried yet'}`).join('; ') || 'no AI key is set';
+// Down: do not use. Busy: use only after the others.
+const ready = () => { const now = Date.now(); return withKey().filter(s => now >= s.downUntil).sort((a, b) => (now < a.busyUntil) - (now < b.busyUntil)); };
+export const troubles = () => withKey().filter(s => s.problem).map(s => `${s.name}: ${s.problem} (${s.model()})`).join('; ');
+export const problems = () => withKey().map(s => `${s.name}: ${s.problem || 'not tried yet'} (${s.model()})`).join('; ') || 'no AI key is set';
 
 async function ask(s, messages, { json, temperature }) {
   const body = { model: s.model(), messages };
@@ -38,18 +43,33 @@ async function ask(s, messages, { json, temperature }) {
   return JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
 }
 
+// Wait this long before each round of tries, and start nothing after GIVE_UP.
+const ROUNDS = [0, 1200, 3000], GIVE_UP = 20000;
+const KEY_TROUBLE = [401, 402, 403], MODEL_TROUBLE = [400, 404];
+
 export async function chat(system, user, { json = true, temperature = 0.2 } = {}) {
-  const messages = [{ role: 'system', content: system }, { role: 'user', content: user }];
-  for (const s of ready()) for (let go = 1; go <= 2; go++) {
-    try { const out = await ask(s, messages, { json, temperature }); s.problem = ''; return out; } catch (e) {
-      // A garbled reply is worth one more try. Anything else: rest this
-      // service for a while and move on to the next.
-      if (e instanceof SyntaxError && go === 1) continue;
-      s.problem = e.status ? e.message : e instanceof SyntaxError ? 'sent a garbled reply' : 'did not respond';
-      if (!(e instanceof SyntaxError)) s.downUntil = Date.now() + ([400, 401, 402, 403, 404].includes(e.status) ? 600e3 : 30e3);
-      break;
+  const messages = [{ role: 'system', content: system }, { role: 'user', content: user }], began = Date.now();
+  for (const wait of ROUNDS) {
+    const round = ready();
+    if (!round.length) break;
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    for (const s of round) for (let go = 1; go <= 2; go++) {
+      if (Date.now() - began > GIVE_UP || Date.now() < s.downUntil) break;
+      try { const out = await ask(s, messages, { json, temperature }); s.problem = ''; s.busyUntil = 0; return out; } catch (e) {
+        const garbled = e instanceof SyntaxError;
+        if (garbled && go === 1) continue;
+        s.problem = e.status ? e.message : garbled ? 'sent a garbled reply' : 'did not respond';
+        // A bad key or an empty account affects every model on that key. A busy
+        // model goes to the back of the queue and gets another chance.
+        if (KEY_TROUBLE.includes(e.status)) for (const x of SERVICES) { if (x.key === s.key) Object.assign(x, { problem: s.problem, downUntil: Date.now() + 600e3 }); }
+        else if (MODEL_TROUBLE.includes(e.status)) s.downUntil = Date.now() + 600e3;
+        else s.busyUntil = Date.now() + (e.status === 429 ? 60e3 : 10e3);
+        break;
+      }
     }
   }
+  // Nothing answered. Say so on screen for a few seconds, then try again.
+  for (const s of withKey()) s.downUntil = Math.max(s.downUntil, Date.now() + 8000);
   throw new Error(`The AI did not answer (${problems()})`);
 }
 
