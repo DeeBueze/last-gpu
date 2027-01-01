@@ -1,6 +1,6 @@
 // The stand-in used when there is no AI key or no internet. It reads simple
 // notes by pattern matching and speaks in fixed sentences. The screen always
-// says when this is in use. The live version is server/mistral.js.
+// says when this is in use. The live version is server/ai.js.
 import { SLOTS } from './rules.js';
 
 const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
@@ -24,7 +24,7 @@ export function readByPattern(note) {
 }
 
 export const scriptedBrain = {
-  live: false, label: 'Stand-in script, no AI',
+  live: false, scripted: true, label: 'Stand-in script, no AI',
   async readNote(_, note) { return readByPattern(note); },
   async speak() { return {}; },                       // agents fall back to plain sentences
   async chooseOffer(_, { options }) { return options[0]; },

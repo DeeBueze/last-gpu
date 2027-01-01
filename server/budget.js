@@ -28,9 +28,9 @@ export class Budget {
 
   // The same brain, but every call is counted against this visitor.
   wrap(brain, who) {
-    if (!brain.live) return brain;
+    if (brain.scripted) return brain;
     const ok = () => this.left(who) > 0;
-    const out = { get live() { return ok(); }, get label() { return ok() ? brain.label : 'AI limit reached, using stand-in script'; } };
+    const out = { get live() { return ok() && brain.live; }, get label() { return ok() ? brain.label : 'AI limit reached, using stand-in script'; } };
     for (const job of ['readNote', 'speak', 'chooseOffer', 'explain', 'sortPlea']) out[job] = (...a) => (this.spend(who) ? brain : scriptedBrain)[job](...a);
     return out;
   }

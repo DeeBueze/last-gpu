@@ -118,7 +118,7 @@ export class Game {
       this.emit({ type: 'private', from: id, text: `${name}'s agent is reading its new note. Only ${name} can see it.` });
       let seal;
       try { seal = await this.#agents[id].read(note); } catch (e) {
-        if (!this.brain.live) throw e;
+        if (this.brain.scripted) throw e;
         // The AI failed. Use the simple reader if it can cope, and say so.
         let terms; try { terms = readByPattern(note); } catch { throw e; }
         seal = await this.#agents[id].read(note, terms);

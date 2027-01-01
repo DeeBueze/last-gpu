@@ -1,4 +1,4 @@
-// Two tests that use the real AI. Needs MISTRAL_API_KEY. Usage: npm run eval
+// Two tests that use the real AI. Needs an AI key. Usage: npm run eval
 //  1. How often does an agent read a note correctly?
 //  2. On the same labs, how do three agents do if they simply chat?
 import { writeFileSync, existsSync } from 'node:fs';
@@ -8,17 +8,17 @@ import { Coordinator } from '../public/core/coordinator.js';
 import { openBook } from '../public/core/record.js';
 import { plan } from '../public/core/planner.js';
 import { leaks } from '../public/core/guard.js';
-import { mistralBrain, chat } from '../server/mistral.js';
+import { aiBrain, chat } from '../server/ai.js';
 import { BANK } from './notes.js';
 
-const LABS = Number(process.argv[2]) || 24, model = process.env.MISTRAL_MODEL || 'mistral-medium-latest';
+const LABS = Number(process.argv[2]) || 24, model = aiBrain.label.replace('Live AI, ', '');
 let seed = 41; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 async function pool(items, n, job) { const out = []; let i = 0; await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await job(items[k], k); } })); return out; }
 const pct = (a, b) => Math.round(1000 * a / b) / 10;
 
 // 1. Reading notes
 const notes = GROUPS.flatMap(g => BANK[g.id].map(([text, usable, full]) => ({ g, text, truth: { usable, full } })));
-await pool(notes, 6, async n => { n.read = await mistralBrain.readNote(n.g.name, n.text).catch(e => { if (/fetch|answered|timeout|aborted/i.test(e.message)) throw e; return null; }); });
+await pool(notes, 6, async n => { n.read = await aiBrain.readNote(n.g.name, n.text).catch(e => { if (/fetch|answered|timeout|aborted/i.test(e.message)) throw e; return null; }); });
 // Judged by effect: same result for every slot and every pair of slots.
 const sets = [...SLOTS.map(s => [s]), ...SLOTS.flatMap(x => SLOTS.filter(y => y > x).map(y => [x, y]))];
 for (const n of notes) n.right = !!n.read && sets.every(s => resultFor(n.read, s) === resultFor(n.truth, s));

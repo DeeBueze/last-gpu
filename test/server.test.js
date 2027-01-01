@@ -23,7 +23,7 @@ test('past the limit, the stand-in answers and the label says so', async () => {
 });
 
 test('server: plays a round, survives a dropped connection, hides its own files', async () => {
-  const p = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, MISTRAL_API_KEY: '', PORT: '3199' } });
+  const p = spawn(process.execPath, ['server/server.js'], { env: { ...process.env, OPENAI_API_KEY: '', GEMINI_API_KEY: '', MISTRAL_API_KEY: '', PORT: '3199' } });
   try {
     await once(p.stdout, 'data');
     const at = 'http://localhost:3199', sid = 'test-visitor-1';
@@ -38,7 +38,7 @@ test('server: plays a round, survives a dropped connection, hides its own files'
       }
       stop.abort(); return seen;
     };
-    assert.match((await (await fetch(`${at}/api/health`)).json()).reason, /no MISTRAL_API_KEY/);
+    assert.match((await (await fetch(`${at}/api/health`)).json()).reason, /no AI key/);
     await listen(e => e.type === 'state');
     const acted = await fetch(`${at}/api/act?sid=${sid}`, { method: 'POST', body: '{"do":"outage","slot":4}' });
     assert.equal(acted.status, 202);

@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { aiBrain, chat, problems } from '../server/ai.js';
+
+for (const k of ['OPENAI_API_KEY', 'GEMINI_API_KEY', 'MISTRAL_API_KEY']) delete process.env[k];
+const reply = (status, content) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status });
+
+test('no key: not live, and the reason says so', () => {
+  assert.equal(aiBrain.live, false);
+  assert.match(problems(), /no AI key/);
+});
+
+test('a key without credit hands over to the next service', async () => {
+  process.env.OPENAI_API_KEY = ' "one" '; process.env.GEMINI_API_KEY = 'two';
+  const calls = [];
+  globalThis.fetch = async (url, o) => { calls.push([new URL(url).host, o.headers.authorization, JSON.parse(o.body)]); return calls.length === 1 ? reply(402, '') : reply(200, 'Here: {"ok": true}'); };
+  assert.match(aiBrain.label, /gpt/);
+  assert.deepEqual(await chat('s', 'u'), { ok: true });
+  assert.equal(calls[0][1], 'Bearer one');
+  assert.equal(calls[1][0], 'generativelanguage.googleapis.com');
+  assert.match(aiBrain.label, /gemini/);
+  await chat('s', 'u');
+  assert.equal(calls.length, 3, 'the failed service is left alone');
+});
+
+test('a model that rejects the extra settings is asked again without them', async () => {
+  const bodies = [];
+  globalThis.fetch = async (_, o) => { bodies.push(JSON.parse(o.body)); return bodies.length === 1 ? reply(400, '') : reply(200, '{"ok": 1}'); };
+  assert.deepEqual(await chat('s', 'u'), { ok: 1 });
+  assert.deepEqual(Object.keys(bodies[1]), ['model', 'messages']);
+});
+
+test('when every service fails, the label is honest and pleas are still sorted', async () => {
+  globalThis.fetch = async () => reply(429, '');
+  assert.equal((await aiBrain.sortPlea({ group: 'Atlas', text: 'We deserve more', slots: [1], result: 'limited' })).kind, 'wants_more');
+  assert.equal(aiBrain.live, false);
+  assert.match(aiBrain.label, /no AI/);
+  assert.match(problems(), /Gemini: answered 429/);
+});
