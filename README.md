@@ -6,7 +6,7 @@ HackOrbit, Problem 5. Three AI agents share one GPU after a slot goes offline. A
 
 ![The schedule after slot 4 goes offline: every group still gets a result](docs/demo.jpg)
 
-**On this page:** [the problem and our answer](#the-problem-and-our-answer) · [try it in three minutes](#try-it-in-three-minutes) · [beyond the brief](#beyond-the-brief-making-it-usable-by-real-people) · [how we tested it](#how-we-tested-it) · [how close it is to real use](#how-close-it-is-to-real-use) · [run it yourself](#run-it)
+**On this page:** [the problem and our answer](#the-problem-and-our-answer) · [why we save conversations](#why-we-save-conversations) · [try it in three minutes](#try-it-in-three-minutes) · [beyond the brief](#beyond-the-brief-making-it-usable-by-real-people) · [how we tested it](#how-we-tested-it) · [how close it is to real use](#how-close-it-is-to-real-use) · [run it yourself](#run-it)
 
 ## The problem and our answer
 
@@ -23,6 +23,15 @@ Atlas, Boreal and Cobalt were each promised two hours on one GPU. Then an hour d
 When slot 4 goes offline, one question is enough: Atlas gets slots 1 and 2, Boreal 3 and 5, and Cobalt settles for slot 6. When Boreal's checkpoint is then corrupted, Boreal gets 2 and 3, Cobalt gets 5 and 6, and Atlas settles for slot 1. Everyone still gets a result both times.
 
 **What the AI does:** it reads notes written in everyday words, picks which new slots a group offers, works out what an objection means, and words the announcements. **What the AI does not do:** book anything. AI can sound right and be wrong, so bookings are made and checked by ordinary code.
+
+## Why we save conversations
+
+We save what is said in the demo and in live rooms so that we can make the secretary better.
+
+- **What is saved:** the group names, the public messages, the yes/no questions and answers, each deal and its reason, and whether people found it fair, with any comment they add. We also count how often people had to correct what the AI understood, without saving what they corrected.
+- **What is never saved:** private notes. The page tells people that the conversation is saved.
+- **What we do with it now:** the team reads past sessions on a password-protected page, looks for deals that felt unfair or messages that were unclear, and fixes the secretary by hand. This has already helped: our first saved session is why every announcement is now checked by code.
+- **What comes next:** training. With enough real sessions, and people's permission, they could become examples for teaching the AI to understand objections and offers, and to explain deals, better. Nothing is trained on them yet. The fairness rules would stay in ordinary code, so training could never change who deserves a slot.
 
 ## Try it in three minutes
 
