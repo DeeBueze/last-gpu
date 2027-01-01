@@ -1,0 +1,152 @@
+// The live room, for the shared screen and for each person's phone.
+import qrcode from './vendor/qrcode.mjs';
+import { $, esc, post, line, lookSwitch } from './shared.js';
+
+const TONES = ['atlas', 'boreal', 'cobalt', 'tone4', 'tone5'], RESULT = ['Nothing this round', 'Limited result', 'Full result'];
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* fine */ } } };
+let code = '', token = '', s = null, queue = [], drawing = false, busy = false, open = null;
+lookSwitch();
+
+// ---------- getting in ----------
+const query = new URLSearchParams(location.search);
+function enter(c, t, asHost) {
+  store.set(`room:${c}:${asHost ? 'host' : 'me'}`, t);
+  history.replaceState(null, '', `room?code=${c}${asHost ? '&screen=1' : ''}`);
+  code = c; token = t; connect();
+}
+const trying = async (box, job) => { $(box).textContent = ''; try { await job(); } catch (e) { $(box).textContent = e.message; } };
+$('f-join').onsubmit = e => { e.preventDefault(); trying('lobby-error', async () => { const r = await post('api/room/join', { code: $('j-code').value.trim(), name: $('j-name').value }); enter(r.code, r.token, false); }); };
+$('f-open').onsubmit = e => { e.preventDefault(); trying('lobby-error', async () => { const r = await post('api/room/open', { title: $('o-title').value, start: $('o-start').value, minutes: +$('o-min').value }); enter(r.code, r.token, true); }); };
+
+function lobby(message = '') { $('room').hidden = true; $('lobby').hidden = false; $('lobby-error').textContent = message; }
+
+function connect() {
+  $('lobby').hidden = true; $('room').hidden = false;
+  const es = new EventSource(`api/room/events?code=${code}&token=${encodeURIComponent(token)}`);
+  let met = false;
+  es.onmessage = m => { met = true; queue.push(JSON.parse(m.data)); if (!drawing) pump(); };
+  es.onerror = () => { if (es.readyState === 2) lobby(met ? 'The room has closed or the connection was lost.' : 'That room is not open any more.'); };
+  // A quiet server falls asleep, so a page that is open says hello.
+  setInterval(() => fetch('api/health').catch(() => {}), 4 * 60e3);
+}
+
+async function pump() {
+  drawing = true;
+  while (queue.length) {
+    const e = queue.shift();
+    if (e.type === 'restore') { $('log').innerHTML = ''; e.events.forEach(speak); continue; }
+    if (e.type === 'removed') { lobby('The person who opened the room removed this group.'); queue = []; break; }
+    if (e.type === 'state') { s = e; render(); continue; }
+    speak(e);
+    await new Promise(r => setTimeout(r, e.type === 'answer' || e.type === 'ask' ? 120 : 260));
+  }
+  drawing = false;
+}
+
+const names = () => Object.fromEntries((s?.groups || []).map(g => [g.id, g.name]));
+const tones = () => Object.fromEntries((s?.groups || []).map(g => [g.id, TONES[g.colour]]));
+const log = [];
+function speak(e) {
+  log.push(e);
+  $('log').insertAdjacentHTML('beforeend', line(e, names(), tones()));
+  $('log').scrollTop = $('log').scrollHeight;
+  $('saying').textContent = e.text;
+  if (e.type === 'deal') $('verdict').textContent = e.text;
+}
+
+// ---------- drawing ----------
+const list = a => a.length ? a.map(n => `slot ${n}`).join(' and ') : '';
+function render() {
+  const live = s.phase === 'live', lobbying = s.phase === 'lobby', g = n => s.groups.find(x => x.id === (n < s.now ? s.used[n] : Object.keys(s.deal).find(id => s.deal[id].includes(n))));
+  // Messages that came before the names did, after a reconnection.
+  if (log.length) $('log').innerHTML = log.map(e => line(e, names(), tones())).join('');
+  $('log').scrollTop = $('log').scrollHeight;
+  $('mode').hidden = false; $('mode').textContent = s.brain; $('mode').className = s.brain.startsWith('Live') ? 'live' : '';
+  $('title').textContent = `${s.title}, round ${s.round}`;
+  $('slots').innerHTML = s.times.map((t, i) => {
+    const n = i + 1, past = !lobbying && n < s.now, dead = s.broken.includes(n) && !past, who = dead || lobbying ? null : g(n);
+    return `<button type="button" id="s${n}" data-slot="${n}" class="${who ? TONES[who.colour] : dead ? 'broken' : 'free'} ${live && n === s.now ? 'next' : ''}" ${s.host && live && !past ? '' : 'disabled'}><span class="n">Slot ${n}</span><span class="who">${who ? esc(who.name) : dead ? 'Out' : 'Free'}</span><span class="st">${esc(t)}</span></button>`;
+  }).join('');
+  if (lobbying) $('verdict').textContent = s.round === 1 ? 'Nobody has a slot yet. The secretary decides once every group is ready.' : 'A new round. Groups that fell short last time go first in any tie.';
+
+  $('invite').hidden = !(s.host && lobbying);
+  $('host').hidden = !(s.host && !lobbying); $('tick').hidden = !live; $('next').hidden = s.phase !== 'done';
+  if (s.host && lobbying) {
+    const url = `${location.origin}${location.pathname.replace(/[^/]*$/, '')}room?code=${s.code}`;
+    $('code').textContent = s.code; $('link').textContent = url.replace(/^https?:\/\//, '');
+    const q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 5, margin: 12, scalable: true });
+    const late = s.groups.filter(x => !x.ready).map(x => x.name);
+    $('waiting').textContent = s.groups.length < 2 ? 'Waiting for at least two groups.' : late.length ? `Waiting for ${late.join(', ')} to confirm.` : 'Everyone is ready.';
+  }
+  $('people').innerHTML = s.groups.map(x => `<div class="person"><span class="tag ${TONES[x.colour]}">${esc(x.name)}</span><p>${lobbying ? (x.ready ? 'Ready' : 'Writing its note') : x.away ? 'Away' : `${RESULT[x.result]}${s.deal[x.id]?.length ? `, ${list(s.deal[x.id])}` : ''}`}<small>${x.shortfalls ? `Fell short ${x.shortfalls === 1 ? 'once' : `${x.shortfalls} times`} before` : 'Has not fallen short before'}</small></p>${s.host && lobbying ? `<button type="button" id="rm-${x.id}" data-remove="${x.id}">Remove</button>` : s.host && live ? `<button type="button" id="aw-${x.id}" data-away="${x.id}">${x.away ? 'Is back' : 'Did not show up'}</button>` : ''}</div>`).join('') || '<p class="small">Nobody has joined yet.</p>';
+  if (s.me) mine();
+  lock();
+}
+
+// A person's own panel: write, check what the agent understood, then live.
+function mine() {
+  const me = s.groups.find(x => x.id === s.me.id), box = $('mine'), live = s.phase === 'live';
+  const typed = $('note')?.value;
+  box.hidden = false;
+  if (s.me.draft) {
+    const d = s.me.draft;
+    open = null;
+    box.innerHTML = `<h2>${d.by !== 'you' ? 'Did your agent get this right?' : 'Choose what you need'}</h2><p>${d.by !== 'you' ? 'Fix anything that is wrong. Only you can see this.' : 'The AI could not read your note, so pick by hand. Only you can see this.'}</p>
+      <fieldset><legend>Slots you could use</legend><div class="picks">${s.times.map((t, i) => `<label><input type="checkbox" name="use" id="use${i + 1}" value="${i + 1}" ${d.usable.includes(i + 1) ? 'checked' : ''}><span>${i + 1}<small>${esc(t)}</small></span></label>`).join('')}</div></fieldset>
+      <fieldset><legend>For a full result, two slots</legend><label class="check"><input type="radio" name="full" id="full-any" value="any" ${d.full === 'any' ? 'checked' : ''}> can have a gap between them</label><label class="check"><input type="radio" name="full" id="full-row" value="consecutive" ${d.full !== 'any' ? 'checked' : ''}> must be one after the other</label></fieldset>
+      <div class="row"><button type="button" class="main" id="yes">That's right</button><button type="button" id="again">Start over</button></div>`;
+    $('yes').onclick = () => go({ do: 'confirm', usable: [...document.querySelectorAll('[name=use]:checked')].map(x => +x.value), full: document.querySelector('[name=full]:checked').value });
+    $('again').onclick = () => { open = 'note'; go({ do: 'cancel' }); };
+    return;
+  }
+  if (!me.ready && !open) open = s.me.terms ? 'same' : 'note';
+  if (me.ready && s.phase === 'lobby' && open !== 'note') open = null;
+  if (s.phase === 'done') open = null;
+  if (open === 'note') {
+    box.innerHTML = `<h2>${esc(me.name)}, what do you need?</h2><p>Write it the way you would say it. Only your own agent reads this.</p><label for="note" class="sr">Your private note</label><textarea id="note" rows="5" maxlength="700" placeholder="Example: We are free until noon. Our job cannot be paused, so we would like two hours together."></textarea><div class="row"><button type="button" class="main" id="read">Let my agent read it</button>${s.me.terms ? '<button type="button" id="back">Cancel</button>' : ''}</div>`;
+    $('note').value = typed ?? s.me.note;
+    $('read').onclick = () => go({ do: 'read', text: $('note').value });
+    if ($('back')) $('back').onclick = () => { open = null; mine(); lock(); };
+    return;
+  }
+  if (open === 'plead') {
+    box.innerHTML = '<h2>Tell the secretary</h2><p>Everyone in the room will see this message, and it is saved.</p><label for="note" class="sr">Your message</label><textarea id="note" rows="4" maxlength="400"></textarea><div class="row"><button type="button" class="main" id="send">Send</button><button type="button" id="back">Cancel</button></div>';
+    $('send').onclick = () => { const text = $('note').value; open = null; go({ do: 'plead', text }); };
+    $('back').onclick = () => { open = null; mine(); lock(); };
+    return;
+  }
+  if (s.phase === 'lobby') {
+    box.innerHTML = me.ready ? `<h2>${esc(me.name)} is ready</h2><p>Waiting for the round to start.</p><div class="row"><button type="button" id="edit">Change my note</button></div>`
+      : `<h2>Do you need the same as last time?</h2><p class="quote">${esc(s.me.note)}</p><div class="row"><button type="button" class="main" id="same">Yes, the same</button><button type="button" id="edit">No, change it</button></div>`;
+    if ($('same')) $('same').onclick = () => { open = null; go({ do: 'confirm', ...s.me.terms }); };
+    $('edit').onclick = () => { open = 'note'; mine(); lock(); };
+    return;
+  }
+  const slots = s.deal[me.id] || [];
+  box.innerHTML = `<h2>${me.away ? 'You are marked as away' : slots.length ? `You have ${list(slots)}` : 'No slot for you this round'}</h2><p class="big">${slots.map(n => esc(s.times[n - 1])).join('<br>')}</p><p>${RESULT[me.result]}.</p>` + (live
+    ? `<div class="row">${me.away ? '' : '<button type="button" class="main" id="edit">My needs changed</button><button type="button" id="argue">Tell the secretary something</button>'}<button type="button" id="leave">${me.away ? "I'm back" : "I can't make it"}</button></div>`
+    : s.me.rated ? '<p>Thank you. Your answer helps us improve.</p>'
+    : '<label for="note">Did this feel fair? You can say why. Your answer is saved without your name.</label><textarea id="note" rows="2" maxlength="300"></textarea><div class="row"><button type="button" class="main" id="fair">It felt fair</button><button type="button" id="unfair">It felt unfair</button></div>');
+  if ($('edit')) $('edit').onclick = () => { open = 'note'; mine(); lock(); };
+  if ($('argue')) $('argue').onclick = () => { open = 'plead'; mine(); lock(); $('note').focus(); };
+  if ($('leave')) $('leave').onclick = () => go({ do: 'away' });
+  for (const k of ['fair', 'unfair']) if ($(k)) { if (typed) $('note').value = typed; $(k).onclick = () => go({ do: 'rate', fair: k === 'fair', text: $('note').value }); }
+}
+
+// ---------- doing ----------
+function lock() { document.querySelectorAll('#room button').forEach(b => { if (!b.closest('#slots')) b.disabled = busy; }); }
+async function go(a) {
+  if (busy) return;
+  busy = true; lock(); $('room-error').textContent = '';
+  try { await post('api/room/act', { code, token, ...a }); } catch (e) { $('room-error').textContent = e.message; if (s?.me) mine(); }
+  busy = false; lock();
+}
+$('start').onclick = () => go({ do: 'start' });
+$('tick').onclick = () => go({ do: 'tick' });
+$('next').onclick = () => go({ do: 'next' });
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(`${location.origin}/room?code=${code}`); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy it by hand'; } };
+$('slots').onclick = e => { const b = e.target.closest('button'); if (b && s.host) go({ do: 'outage', slot: +b.dataset.slot }); };
+$('people').onclick = e => { const d = e.target.closest('button')?.dataset; if (d?.remove) go({ do: 'remove', id: d.remove }); if (d?.away) go({ do: 'away', id: d.away }); };
+
+const wanted = (query.get('code') || '').toUpperCase(), mineAlready = wanted && store.get(`room:${wanted}:${query.get('screen') ? 'host' : 'me'}`);
+if (mineAlready) { code = wanted; token = mineAlready; connect(); } else { lobby(); $('j-code').value = wanted; if (wanted) $('j-name').focus(); }

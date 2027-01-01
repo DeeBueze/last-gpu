@@ -21,6 +21,21 @@ Visitors share a limit of 6,000 AI calls a day, and 400 an hour each. Past that 
 
 A free Render page goes to sleep after 15 quiet minutes and takes about a minute to wake up.
 
+## Use it for real
+
+Press "Use it for real" on the page, or open `/room`. One person opens a room on a shared screen. Two to five groups join from their phones with the code. Each writes its need in its own words, checks what its agent understood, and the secretary shares out six real time slots. Groups can change their needs, leave, come back or argue, and the schedule is worked out again. Anyone who falls short goes first in a tie next round.
+
+Rooms live in the server's memory, so a restart or redeploy closes them.
+
+## Study past sessions
+
+Public messages from the demo and from rooms are saved, and visitors are told so. Private notes are never saved. To read them, open `/study` with a password.
+
+| Setting | What it does |
+|---|---|
+| `HISTORY_PASSWORD` | Turns on `/study`. At least 8 characters. |
+| `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` | Keeps sessions in a free [Upstash](https://upstash.com) database. Without them, sessions are lost when the server restarts. |
+
 ## What is where
 
 | File | Job |
@@ -33,6 +48,8 @@ A free Render page goes to sleep after 15 quiet minutes and takes about a minute
 | `public/core/rules.js` | The lab's public rules and the final safety check. |
 | `server/ai.js` | Every AI call and prompt. |
 | `server/server.js` | Serves the page and keeps the AI key private. |
+| `server/room.js` | Live rooms for real groups. |
+| `server/archive.js` | Saves public conversations. |
 | `server/budget.js` | The limits on AI use. |
 | `public/style.css` | All colours and layout. |
 

@@ -9,18 +9,19 @@ import { say } from './agent.js';
 export class Coordinator {
   // lines: { id: { ask(slots), vote(slots, promised) } }
   // voice: the negotiator AI. It explains and sorts objections; it cannot book.
-  constructor({ groups, lines, voice, emit }) {
-    Object.assign(this, { groups, lines, voice, emit });
-    this.now = 2;                       // slot 1 has already run
-    this.used = { 1: groups.find(g => g.booked.includes(1)).id };
+  // A live room starts with an empty calendar: fresh is true there.
+  constructor({ groups, lines, voice, emit, fresh = false }) {
+    Object.assign(this, { groups, lines, voice, emit, fresh });
+    this.now = fresh ? 1 : 2;           // in the brief, slot 1 has already run
+    this.used = fresh ? {} : { 1: groups.find(g => g.booked.includes(1)).id };
     this.broken = []; this.away = [];
     this.deal = Object.fromEntries(groups.map(g => [g.id, [...g.booked]]));
     this.records = Object.fromEntries(groups.map(g => [g.id, new Record()]));
     this.questions = 0; this.volunteered = 0;
     // The original bookings were public, so everyone knows those pairs work.
-    for (const g of groups) this.records[g.id].learn(g.booked, true);
+    for (const g of groups) if (g.booked.length) this.records[g.id].learn(g.booked, true);
     this.publicFacts = this.#known();
-    this.results = Object.fromEntries(groups.map(g => [g.id, FULL]));
+    this.results = Object.fromEntries(groups.map(g => [g.id, fresh ? NONE : FULL]));
   }
 
   name(id) { return this.groups.find(g => g.id === id).name; }
@@ -34,6 +35,16 @@ export class Coordinator {
     return ok;
   }
 
+  // In a live room nobody has bookings yet, so each agent opens with one offer.
+  async open() {
+    for (const g of this.groups) {
+      const o = await this.lines[g.id].opening();
+      this.volunteered++;
+      this.#tell(g.id, o.slots, true);
+      this.emit({ type: 'answer', from: g.id, to: 'planner', slots: o.slots, yes: true, text: o.text });
+    }
+  }
+
   // Keep asking the single most useful yes/no question until the best
   // schedule is certain. Then put it to the groups and publish it.
   async settle(why) {
@@ -41,7 +52,13 @@ export class Coordinator {
     for (;;) {
       best = plan({ ...this, current: this.deal });
       if (!best.questions.length) break;
-      const q = best.questions[0];
+      const q = { ...best.questions[0] };
+      // Starting from nothing, "can you use slot 3?" settles more than asking
+      // about a pair, because a no rules out every pair with slot 3 in it.
+      if (this.fresh && q.slots.length === 2) {
+        const r = this.records[q.id], open = q.slots.find(s => r.lo[s] < r.hi[s]);
+        if (open) q.slots = [open];
+      }
       this.questions++; asked++;
       this.emit({ type: 'ask', from: 'planner', to: q.id, slots: q.slots, text: q.slots.length === 2 ? `${this.name(q.id)}, would ${say(q.slots)} work as a full run?` : `${this.name(q.id)}, could you use ${say(q.slots)}?` });
       const a = await this.lines[q.id].ask(q.slots);
@@ -99,7 +116,7 @@ export class Coordinator {
       t += i === 0 ? ` A full run for ${g.name} would leave another group with nothing.`
         : i === 1 ? ` A full run for ${g.name} would mean fewer full results overall.`
         : i === 2 ? ` A full run for ${g.name} would have to come from ${names(full.filter(x => other.results[x.id] < FULL))}, which ${full.filter(x => other.results[x.id] < FULL).length > 1 ? 'have' : 'has'} lost out more often before.`
-        : ` ${g.name} tied with another group, and this deal changes the fewest bookings.`;
+        : ` ${g.name} was level with another group on every rule, so this deal keeps changes small and otherwise follows the order drawn by lot.`;
     }
     return { what, because: t };
   }

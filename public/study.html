@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Study past sessions</title>
+<link rel="stylesheet" href="style.css">
+<script>try{document.documentElement.dataset.look=localStorage.getItem("look")||"dark"}catch{document.documentElement.dataset.look="dark"}</script>
+</head>
+<body>
+<nav><strong><a href="./">The last GPU</a></strong><button id="look" type="button" aria-label="Switch between light and dark mode"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span id="look-name">Light mode</span></button></nav>
+<header><h1>Study past sessions</h1><p class="lead">What was said, what was decided, and whether people found it fair. Private notes are never saved.</p></header>
+<main class="band">
+  <form class="card" id="f-pass"><label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" required><button class="main">Open</button><p id="error" class="wrong" role="alert"></p></form>
+  <div id="study" hidden>
+    <p id="storage" class="small"></p>
+    <div id="sums"></div>
+    <div class="row" id="filters"><button id="f-all" class="main">All</button><button id="f-room">Real rooms</button><button id="f-demo">Demo</button><button id="reload">Refresh</button><button id="copy-all">Copy all as data</button></div>
+    <div class="talk study"><section class="card"><h2>Sessions</h2><div id="list"></div></section><section class="card"><h2 id="s-title">Pick a session</h2><div id="s-info"></div><ol id="log" data-empty="Choose a session to read it." tabindex="0" aria-label="Messages"></ol></section></div>
+  </div>
+</main>
+<script type="module" src="study.js"></script>
+</body>
+</html>

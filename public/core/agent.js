@@ -34,6 +34,13 @@ export class Agent {
     return { text: !text || bad.length ? plain : text, guarded: bad.length > 0 };
   }
 
+  // The first offer in a live room: one thing that works, and nothing more.
+  async opening() {
+    const pair = PAIRS.find(p => this.#does(p)), slots = pair || [this.#terms.usable[0]];
+    this.#envelopes.at(-1).answers.push({ slots, yes: true });
+    return { slots, text: pair ? `To start: ${say(slots)} would give us a full run.` : `To start: we could use ${say(slots)}.` };
+  }
+
   // A yes or no, never a reason.
   async answer(slots) {
     const yes = this.#does(slots);

@@ -72,8 +72,8 @@ export const aiBrain = {
   get live() { return ready().length > 0; },
   get label() { const [s] = ready(); return s ? `Live AI, ${s.model()}` : scriptedBrain.label; },
 
-  async readNote(name, note) {
-    const r = await chat(READ, `Group: ${name}\nNote:\n"""${note}"""`, { temperature: 0 });
+  async readNote(name, note, times) {
+    const r = await chat(READ, `Group: ${name}\n${times ? `Slot times: ${times.map((t, i) => `slot ${i + 1} is ${t}`).join(', ')}. A slot is usable only if the group is free for all of it.\n` : ''}Note:\n"""${note}"""`, { temperature: 0 });
     const usable = [...new Set(r.usable_slots)].map(Number).filter(s => SLOTS.includes(s)).sort();
     const full = { any_two: 'any', two_in_a_row: 'consecutive', never: 'never' }[r.full_result];
     if (!usable.length || !full) throw new Error('The AI could not work out which slots this note allows. Try saying which slots the group can use.');

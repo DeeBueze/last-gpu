@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Share a GPU for real</title>
+<link rel="stylesheet" href="style.css">
+<script>try{document.documentElement.dataset.look=localStorage.getItem("look")||"dark"}catch{document.documentElement.dataset.look="dark"}</script>
+</head>
+<body>
+<nav><strong><a href="./">The last GPU</a></strong><p id="mode" role="status" hidden></p><button id="look" type="button" aria-label="Switch between light and dark mode"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span id="look-name">Light mode</span></button></nav>
+
+<div id="lobby" hidden>
+  <header>
+    <h1>Share a GPU for real</h1>
+    <p class="lead">Two to five groups join from their own phones. Each tells its own agent what it needs, and the secretary works out a fair schedule.</p>
+  </header>
+  <main class="band"><div class="cols two">
+    <form class="card" id="f-join">
+      <h2>Join a room</h2>
+      <label for="j-code">Room code</label><input id="j-code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+      <label for="j-name">Your group's name</label><input id="j-name" maxlength="24" autocomplete="off" required>
+      <p class="small">Use a group or project name. Everyone in the room sees it, and it is saved with the conversation.</p>
+      <button class="main">Join</button>
+    </form>
+    <form class="card glow" id="f-open">
+      <h2>Open a room</h2>
+      <label for="o-title">What are you sharing?</label><input id="o-title" maxlength="40" value="GPU" required>
+      <label for="o-start">First slot starts at</label><input id="o-start" type="time" value="09:00" required>
+      <label for="o-min">Each slot lasts</label><select id="o-min"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option></select>
+      <p class="small">There are six slots. Put this screen where everyone can see it.</p>
+      <button class="main">Open the room</button>
+    </form>
+  </div><p id="lobby-error" class="wrong" role="alert"></p></main>
+</div>
+
+<main class="band" id="room" hidden>
+  <section id="invite" class="card glow" hidden>
+    <div><h2>Join on your phone</h2><p id="code"></p><p id="link"></p><div class="row"><button id="copy" type="button">Copy the link</button><button id="start" type="button" class="main">Start the round</button></div><p id="waiting" class="small"></p></div>
+    <div id="qr" aria-label="QR code for the join link"></div>
+  </section>
+
+  <section id="mine" class="card glow" hidden></section>
+
+  <section id="desk">
+    <div class="bar-top"><b id="title"></b><span id="saying">Ready</span></div>
+    <div id="slots" aria-label="The six slots"></div>
+    <p id="verdict" aria-live="polite"></p>
+  </section>
+  <div class="row host" id="host" hidden><button id="tick" type="button">Run the next slot</button><button id="next" type="button" class="main">Open the next round</button></div>
+  <p id="room-error" class="wrong" role="alert"></p>
+
+  <div class="talk">
+    <section class="card"><h2>The conversation</h2><ol id="log" data-empty="Nobody has spoken yet." tabindex="0" aria-label="Messages"></ol></section>
+    <section class="card"><h2>Who is here</h2><div id="people"></div></section>
+  </div>
+  <p class="small saved">This conversation is saved so the team can study it and improve the secretary. Your private note is not saved. It is deleted when the room closes.</p>
+</main>
+<script type="module" src="room.js"></script>
+</body>
+</html>

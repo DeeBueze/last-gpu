@@ -137,6 +137,7 @@ async function json(path) { const r = await fetch(path); if (!r.ok) throw 0; ret
 
 // Talk to the server. Answers false if it is too busy to take us.
 function connect(health) {
+  $('real').hidden = $('saved').hidden = false;   // these need the server
   return new Promise(done => {
     pace = health.live ? 250 : 500;
     const sid = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('');

@@ -12,6 +12,7 @@
 <nav>
   <strong>The last GPU</strong>
   <p id="mode" role="status">Starting…</p>
+  <a class="pill" id="real" href="room" hidden>Use it for real</a>
   <button id="look" type="button" aria-label="Switch between light and dark mode"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg><span id="look-name">Light mode</span></button>
 </nav>
 <header>
@@ -37,10 +38,11 @@
     <svg id="wires" aria-hidden="true"></svg>
     <div id="groups"></div>
   </div>
+  <p class="small saved" id="saved" hidden>This conversation is saved so the team can study it. Private notes are not saved.</p>
   <label class="check"><input type="checkbox" id="peek" checked> Show private notes to the audience</label>
 
   <div class="talk">
-    <section class="card"><h2>The negotiation</h2><ol id="log" tabindex="0" aria-label="Messages"></ol></section>
+    <section class="card"><h2>The negotiation</h2><ol id="log" data-empty="Nobody has spoken yet. Take slot 4 offline to start the negotiation." tabindex="0" aria-label="Messages"></ol></section>
     <section class="card glow" aria-label="Scorecard"><h2>Is the deal fair?</h2><div id="score"></div></section>
   </div>
 </main>
