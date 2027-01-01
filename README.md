@@ -4,6 +4,8 @@ HackOrbit, Problem 5. Three AI agents share one GPU after a slot goes offline. A
 
 **Try it:** [last-gpu.onrender.com](https://last-gpu.onrender.com). It can take a minute to wake up.
 
+**Watch the demo video:** [3:41 on Google Drive](https://drive.google.com/file/d/13KB6sgg8599A01yk0OqkS4zD3SBOsYsQ/view)
+
 ![The schedule after slot 4 goes offline: every group still gets a result](docs/demo.jpg)
 
 **On this page:** [the problem and our answer](#the-problem-and-our-answer) · [why we save conversations](#why-we-save-conversations) · [try it in three minutes](#try-it-in-three-minutes) · [beyond the brief](#beyond-the-brief-making-it-usable-by-real-people) · [how we tested it](#how-we-tested-it) · [how close it is to real use](#how-close-it-is-to-real-use) · [run it yourself](#run-it)
