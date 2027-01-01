@@ -46,8 +46,20 @@ test('if every model is busy at once, it waits a moment and tries again', async 
   assert.equal(n, 4);
 });
 
+test('an announcement does not keep the room waiting for a slow AI', async () => {
+  const began = Date.now();
+  globalThis.fetch = (_, o) => new Promise((_, no) => o.signal.addEventListener('abort', () => no(o.signal.reason)));
+  // Keeps the process awake while the made-up request hangs.
+  const awake = setInterval(() => {}, 100);
+  await assert.rejects(aiBrain.explain({ why: 'x', before: {}, after: {}, away: [], broken: [] }, 'plain'));
+  clearInterval(awake);
+  assert.ok(Date.now() - began < 7000);
+  assert.ok(aiBrain.live, 'a slow sentence does not switch the AI off');
+});
+
 test('when every service fails, the label is honest and pleas are still sorted', async () => {
   globalThis.fetch = async () => reply(429, '');
+  await assert.rejects(chat('s', 'u'));
   assert.equal((await aiBrain.sortPlea({ group: 'Atlas', text: 'We deserve more', slots: [1], result: 'limited' })).kind, 'wants_more');
   assert.equal(aiBrain.live, false);
   assert.match(aiBrain.label, /no AI/);
