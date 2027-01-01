@@ -2,6 +2,8 @@
 
 HackOrbit, Problem 5. Three AI agents share one GPU after a slot goes offline. A secretary and bouncer finds the fairest deal by asking yes/no questions. It never reads anyone's private notes.
 
+**Where private notes go:** Notes are never passed to the other agents or the secretary, but in this prototype they do not stay local: all the agents run on one server, and an outside AI service reads each note. Running each agent on its own group's computer is the next step. [More on privacy](#how-private-it-really-is)
+
 **Try it:** [last-gpu.onrender.com](https://last-gpu.onrender.com). It can take a minute to wake up.
 
 **Watch the demo video:** [3:41 on Google Drive](https://drive.google.com/file/d/13KB6sgg8599A01yk0OqkS4zD3SBOsYsQ/view)
@@ -155,7 +157,10 @@ The counteroffer rules are checked on 400 random labs, not on every case.
 
 ## How private it really is
 
-- **The note itself** goes only to the group's own agent and the AI service that reads it. Agents are not given their note when they write public messages.
+- **The note itself** is used only by the group's own agent and the AI service that reads it. Agents are not given their note when they write public messages.
+- **Notes do not stay local yet.** The brief asks for that, and this prototype does not fully meet it. The agents share one server, which holds each note in memory until the room closes or the demo ends. Notes are never saved to the database.
+- **The outside AI service** on the live site is Google's Gemini, on its free plan. [Google's terms](https://ai.google.dev/gemini-api/terms) let it use what is sent on that plan to improve its products in most countries, and people may review it. So please do not put anything truly secret in a note. The room page says this too.
+- **The next step** is to run each agent, with its own AI model, on its group's computer. Only the yes/no answers and public messages would then leave it.
 - **Public messages** may use only words from a short approved list (`public/core/guard.js`). Anything else is replaced by a plain sentence. We wrote 30 hints that avoid the demo notes' obvious words, such as synonyms, examples and another language. Looking for the note's own words stopped 5 of them. The approved list stops all 30.
 - **Yes/no answers do give something away**, and everyone in a room can see them. `npm run inference` measures how much, for an onlooker who reads every answer and knows how the program works:
 
