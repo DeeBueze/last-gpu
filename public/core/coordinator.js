@@ -1,7 +1,7 @@
 // The secretary and bouncer. It holds the public calendar and the yes/no
 // answers, and nothing else. It is given "phone lines" to the agents, not the
 // agents themselves, so it has no way to look at a private note.
-import { announcementIsRight, plainSheet } from './results.js';
+import { announcementIsRight, onPoint, plainSheet } from './results.js';
 import { SLOTS, RESULT_NAME, NONE, FULL, checkDeal, score, compare } from './rules.js';
 import { Record } from './record.js';
 import { plan } from './planner.js';
@@ -115,7 +115,7 @@ export class Coordinator {
     const reason = `${still ? 'Nothing had to move, because every group can still use the slots it has. ' : ''}${agreed || because}`.trim();
     const rows = this.groups.map(g => ({ name: g.name, slots: this.deal[g.id], result: this.results[g.id] })), plain = `${what} ${plainSheet(rows)}`;
     let text = plain;
-    try { text = await this.voice.explain(told, plain) || plain; } catch { /* the plain version is always true */ }
+    try { const said = await this.voice.explain(told, plain); if (said && said !== plain) text = onPoint(said, rows); } catch { /* the plain version is always true */ }
     // A wrong name or slot in the announcement is thrown away, not corrected.
     if (!announcementIsRight(text, rows, this.broken)) text = plain;
     // AI may choose the words for what happened. The reason comes from code,

@@ -5,7 +5,7 @@
 //   synonyms, examples and hints, because those need other words.
 // - leaks: words and slot numbers from the private note itself. This one is
 //   also how we count hints in the chat-only comparison.
-const APPROVED = new Set(`we us our you your it its this that these those is are was be been will would can could may must
+export const APPROVED = new Set(`we us our you your it its this that these those is are was be been will would can could may must
 have has had do does did not no yes ok a an the to of on in for from with by at as and or but so now here one two
 slot slots full limited result run deal offer offers offering offered accept accepts accepted accepting agree agrees agreed
 take takes taking withdraw withdraws withdrawing withdrawn instead use using give gives giving up back keep keeps keeping

@@ -61,6 +61,10 @@ const WORD = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
 const DEMO = ['Atlas', 'Boreal', 'Cobalt'];
 const find = (text, name) => [...text.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'))].map(m => ({ name, at: m.index, end: m.index + m[0].length }));
 
+// AI likes to add friendly filler, and filler is where made-up facts appear.
+// Keep only the sentences that are about a group or a numbered slot.
+export const onPoint = (text, rows) => text.split(/(?<=[.!?])\s+/).filter(s => /\bslots?\s+\d/i.test(s) || rows.some(r => find(s, r.name).length)).join(' ');
+
 // True only if the text gives every group its exact slots and names nobody
 // else. When unsure it says no, and the plain summary is used instead.
 export function announcementIsRight(text, rows, broken) {

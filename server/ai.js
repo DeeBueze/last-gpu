@@ -8,6 +8,7 @@
 // Free Gemini models are sometimes overloaded for a few seconds, and each has its
 // own allowance, so three of them are listed.
 import { SLOTS } from '../public/core/rules.js';
+import { APPROVED } from '../public/core/guard.js';
 import { scriptedBrain } from '../public/core/scripted-brain.js';
 
 const env = name => (process.env[name] || '').trim().replace(/^(["'])(.*)\1$/, '$2').trim();
@@ -90,7 +91,7 @@ Reply with JSON: {"reasoning": string, "usable_slots": number[], "full_result": 
 const SPEAK = `${LAB}
 You speak for one group in a negotiation. The decision is already made and given to you. Say it in ONE friendly sentence of at most 18 words.
 Your group's reasons are secret. Never say or hint why: no people, equipment, deadlines, data, subject matter, pausing, or whether slots must be next to each other.
-Mention no slot numbers except those in the decision. Reply with JSON: {"message": string}`;
+Mention no slot numbers except those in the decision. Besides slot numbers and your group's name, use only these words: ${[...APPROVED].join(' ')}. Reply with JSON: {"message": string}`;
 
 export const aiBrain = {
   get live() { return ready().length > 0; },

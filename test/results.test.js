@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { steps, asText, clock, announcementIsRight as right } from '../public/core/results.js';
+import { steps, asText, clock, announcementIsRight, onPoint as right } from '../public/core/results.js';
 import { Coordinator } from '../public/core/coordinator.js';
 
 const times = [9, 10, 11, 12, 13, 14].map(h => `${String(h).padStart(2, '0')}:00 to ${h + 1}:00`);
@@ -30,6 +30,11 @@ test('results: a wrong AI announcement is replaced by the plain one', async () =
   const deal = said.find(e => e.type === 'deal');
   assert.ok(!deal.text.includes('Atlas'));
   assert.match(deal.text, /Bb has slots? \d/); assert.match(deal.text, /hi has slots? \d/);
+});
+
+test('results: friendly filler with made-up facts is cut from an announcement', () => {
+  const rows = [{ name: 'Atlas', slots: [1], result: 1 }, { name: 'Boreal', slots: [2, 3], result: 2 }];
+  assert.equal(onPoint("Hello everyone! Atlas has slot 1. Boreal has slots 2 and 3. Slot 4 is out of service. We have updated the schedule for the upcoming week.", rows), 'Atlas has slot 1. Boreal has slots 2 and 3. Slot 4 is out of service.');
 });
 
 test('results: old and new sessions both become plain steps', () => {
