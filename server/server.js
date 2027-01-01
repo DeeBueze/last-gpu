@@ -11,6 +11,8 @@ import { scriptedBrain } from '../public/core/scripted-brain.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), pub = join(root, 'public');
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
+// A pasted key often brings along spaces or quotes.
+if (process.env.MISTRAL_API_KEY) process.env.MISTRAL_API_KEY = process.env.MISTRAL_API_KEY.trim().replace(/^(["'])(.*)\1$/, '$2').trim();
 const { mistralBrain, chat } = await import('./mistral.js');
 
 // Try the key before using it. If the AI was down, try again a minute later.
@@ -45,7 +47,7 @@ const server = createServer(async (req, res) => {
     url = new URL(req.url, 'http://x'); sid = url.searchParams.get('sid') || '';
     res.setHeader('x-content-type-options', 'nosniff');
     if (url.pathname === '/api/health') await wakeAI();
-    if (url.pathname === '/api/health') return send(res, 200, { live: brain.live, label: brain.label });
+    if (url.pathname === '/api/health') return send(res, 200, { live: brain.live, label: brain.label, ...(!brain.live && { reason: why }) });
     if (url.pathname === '/api/events') {
       if (!/^[\w-]{8,64}$/.test(sid)) return send(res, 400, { error: 'bad id' });
       const who = addressOf(req);

@@ -38,6 +38,7 @@ test('server: plays a round, survives a dropped connection, hides its own files'
       }
       stop.abort(); return seen;
     };
+    assert.match((await (await fetch(`${at}/api/health`)).json()).reason, /no MISTRAL_API_KEY/);
     await listen(e => e.type === 'state');
     const acted = await fetch(`${at}/api/act?sid=${sid}`, { method: 'POST', body: '{"do":"outage","slot":4}' });
     assert.equal(acted.status, 202);

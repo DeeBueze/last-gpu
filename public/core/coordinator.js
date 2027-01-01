@@ -87,7 +87,7 @@ export class Coordinator {
     const by = r => this.groups.filter(g => this.results[g.id] === r);
     const full = by(FULL), limited = by(1), none = by(NONE), names = l => l.map(g => g.name).join(' and ');
     const [any, f] = score(this.groups.map(g => this.results[g.id]), this.groups);
-    let t = `${any} of ${this.groups.length} groups get a result and ${f} get a full one, which is the most the open slots allow.`;
+    let t = `${any} of ${this.groups.length} groups ${any === 1 ? 'gets' : 'get'} a result and ${f} ${f === 1 ? 'gets' : 'get'} a full one, which is the most the open slots allow.`;
     if (limited.length && full.length) t += ` ${names(full)} ${full.length > 1 ? 'run' : 'runs'} in full; ${names(limited)} ${limited.length > 1 ? 'get' : 'gets'} a limited result.`;
     if (none.length) t += ` ${names(none)} cannot be served this round.`;
     const what = t; t = '';
