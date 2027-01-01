@@ -1,7 +1,7 @@
 // The demo itself: three agents with notes, the coordinator, and the events a
 // person can trigger. It runs the same in the browser and on the server.
 import { GROUPS, SLOTS, FULL, LIMITED, resultFor, score, checkDeal } from './rules.js';
-import { Agent, fingerprint } from './agent.js';
+import { Agent, fingerprint, say } from './agent.js';
 import { Coordinator } from './coordinator.js';
 import { openBook } from './record.js';
 import { plan } from './planner.js';
@@ -31,6 +31,7 @@ export class Game {
     const lines = Object.fromEntries(GROUPS.map(g => [g.id, {
       ask: s => this.#agents[g.id].answer(s),
       vote: (s, r) => this.#agents[g.id].vote(s, r),
+      consider: () => this.#agents[g.id].consider(),
     }]));
     this.seals = {};
     for (const g of GROUPS) this.seals[g.id] = [await this.#agents[g.id].read(NOTES[g.id], READY[g.id])];
@@ -83,7 +84,7 @@ export class Game {
     this.emit({ type: 'busy', on: false });
   }
 
-  async #run({ do: what, id, slot, text }) {
+  async #run({ do: what, id, slot, slots, text }) {
     const d = this.desk, group = GROUPS.find(g => g.id === id), name = group?.name;
     const news = t => this.emit({ type: 'news', from: 'lab', to: 'all', text: t });
     const resolve = async label => { this.emit(this.view()); await d.settle(label); this.#mark(label); };
@@ -120,7 +121,7 @@ export class Game {
       try { seal = await this.#agents[id].read(note); } catch (e) {
         if (this.brain.scripted) throw e;
         // The AI failed. Use the simple reader if it can cope, and say so.
-        let terms; try { terms = readByPattern(note); } catch { throw e; }
+        let terms; try { terms = readByPattern(note); } catch { throw new Error('The agent could not work out that note. Try naming the slots, such as "slots 2 to 5".'); }
         seal = await this.#agents[id].read(note, terms);
         news('The AI did not answer, so the simple stand-in reader read this note.');
       }
@@ -135,7 +136,16 @@ export class Game {
       const plea = String(text || '').trim().slice(0, 500);
       if (!plea) throw new Error('Write what the group should say.');
       this.emit({ type: 'plea', from: id, to: 'negotiator', text: plea });
-      return d.hearPlea(id, plea);
+      const was = d.deal; await d.hearPlea(id, plea);
+      if (d.deal !== was) this.#mark(`${name} objected`);
+      return;
+    }
+    if (what === 'counter') {
+      const offer = SLOTS.filter(s => Array.isArray(slots) && slots.includes(s));
+      if (!offer.length || offer.length > 2) throw new Error('Pick one or two slots to offer.');
+      this.emit({ type: 'counter', from: id, to: 'negotiator', text: `Not this deal, please. We could take ${say(offer)} instead.` });
+      if ((await d.counter(id, offer)).ok) this.#mark(`${name}'s counteroffer`);
+      return;
     }
     throw new Error('Unknown action.');
   }

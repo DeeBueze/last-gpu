@@ -35,16 +35,19 @@ export function steps(events, names, times) {
     if (start) { round = +start[1]; last = null; cause = 'The round started.'; }
     else if (e.type === 'news' && !/now locked\.$|passed unused\.$|^Round \d+ is over/.test(text)) cause = text;
     else if (e.type === 'withdraw') cause = `${nameOf(e.from)} said its needs had changed.`;
+    else if (e.type === 'counter') cause = `${nameOf(e.from)} made a counteroffer: "${text}"`;
+    else if (e.type === 'sorted' && / proposes .* instead\./.test(text)) cause = text.match(/^.* proposes .* instead\./)[0];
     else if (e.type === 'propose') votes = {};
     else if (e.type === 'vote') votes[e.from] = /\bfull\b/.test(text) ? 2 : /\blimited\b/.test(text) ? 1 : 0;
     if (e.type !== 'deal' || !e.deal) continue;
     const rows = Object.entries(e.deal).map(([id, slots]) => ({ id, name: nameOf(id), slots, clock: clock(slots, times), result: slots.length ? e.results?.[id] ?? votes[id] ?? 0 : 0 })).sort((a, b) => (a.slots[0] ?? 9) - (b.slots[0] ?? 9));
+    for (const r of rows) r.why = e.whys?.[r.id] || '';
     const changes = last ? rows.filter(r => !same(r.slots, last[r.id] || [])).map(r => {
       const was = last[r.id] || [];
       return !r.slots.length ? `${r.name} no longer has ${where(was, times)}.` : !was.length ? `${r.name} now has ${where(r.slots, times)}.` : `${r.name} went from ${where(was, times)} to ${where(r.slots, times)}.`;
     }) : [];
     if (last && !changes.length) changes.push('Nobody had to move.');
-    out.push({ round, cause, rows, changes, why: (e.because ?? reasonIn(text, Object.values(names))).trim() });
+    out.push({ round, cause, rows, changes, tried: e.tried, why: (e.because ?? reasonIn(text, Object.values(names))).trim() });
     last = e.deal;
   }
   return out;

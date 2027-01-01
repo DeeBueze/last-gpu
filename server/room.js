@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { SLOTS, FULL } from '../public/core/rules.js';
 import { readByPattern } from '../public/core/scripted-brain.js';
-import { Agent } from '../public/core/agent.js';
+import { Agent, say } from '../public/core/agent.js';
 import { Coordinator } from '../public/core/coordinator.js';
 
 const token = () => randomBytes(18).toString('base64url');
@@ -54,10 +54,17 @@ export class Room {
       type: 'state', code: this.code, title: this.title, times: this.times, phase: this.phase, round: this.round, host: !!host,
       now: live ? d.now : 1, broken: live ? [...d.broken] : [], used: live ? { ...d.used } : {}, deal: live ? d.deal : {}, questions: live ? d.questions : 0,
       groups: this.members.map(m => ({ id: m.id, name: m.name, colour: m.colour, ready: m.ready, shortfalls: m.shortfalls, away: live && d.away.includes(m.id), result: live ? d.results[m.id] : 0 })),
-      me: member ? { id: member.id, note: member.note, terms: member.terms, draft: member.draft, rated: member.rated === this.round } : null,
+      me: member ? { id: member.id, note: member.note, terms: member.terms, draft: member.draft, rated: member.rated === this.round, request: this.#request(member) } : null,
       brain: brainFor(this, this.address).label,
     };
   }
+  // A swap waiting for this person's yes or no. It lapses if anything moves.
+  #request(m) {
+    const r = this.request, d = this.desk;
+    return r && this.phase === 'live' && r.id === m.id && r.deal === d.deal && r.now === d.now && r.broken === d.broken && r.away === d.away
+      ? { by: this.members.find(x => x.id === r.by)?.name, want: r.want, slots: r.slots, result: r.result } : null;
+  }
+  #hold(out, by, want) { const d = this.desk; this.request = out?.needs ? { ...out.needs, by, want, deal: d.deal, now: d.now, broken: d.broken, away: d.away } : null; }
   tellAll() { for (const ear of this.ears) ear.write(this.view(ear.who)); }
 
   listen(who, write) {
@@ -172,7 +179,21 @@ export class Room {
     if (a.do === 'plead') {
       const text = clean(a.text, 400); if (!text) throw new Error('Write what you want to say.');
       this.say({ type: 'plea', from: m.id, to: 'negotiator', text });
-      return d.hearPlea(m.id, text);
+      const out = await d.hearPlea(m.id, text);
+      return this.#hold(out, m.id, out?.want);
+    }
+    if (a.do === 'counter') {
+      const slots = SLOTS.filter(s => Array.isArray(a.slots) && a.slots.includes(s));
+      if (!slots.length || slots.length > 2) throw new Error('Pick one or two slots to offer.');
+      this.say({ type: 'counter', from: m.id, to: 'negotiator', text: `Not this deal, please. We could take ${say(slots)} instead.` });
+      return this.#hold(await d.counter(m.id, slots), m.id, slots);
+    }
+    if (a.do === 'reply') {
+      if (!this.#request(m)) throw new Error('That offer has lapsed, because something changed.');
+      const r = this.request; this.request = null;
+      this.say({ type: 'answer', from: m.id, to: 'negotiator', yes: !!a.yes, text: a.yes ? 'Yes, we agree to give way.' : 'No, we would like to keep what we have.' });
+      if (a.yes) return void await d.counter(r.by, r.want, [m.id]);
+      return this.say({ type: 'bouncer', from: 'bouncer', to: r.by, text: `${m.name} keeps its time. The deal stands.` });
     }
     throw new Error('Unknown action.');
   }

@@ -56,7 +56,7 @@ test('the coordinator holds no reference to an agent or a note', async () => {
   const { game } = await play(outage, corrupt);
   const { voice, emit, ...d } = game.desk;
   assert.ok(!/protein|flood|crowd|checkpoint|licen[cs]e/i.test(JSON.stringify(d)));
-  assert.deepEqual(Object.keys(game.desk.lines.atlas), ['ask', 'vote']);
+  assert.deepEqual(Object.keys(game.desk.lines.atlas), ['ask', 'vote', 'consider']);
 });
 
 test('the bouncer refuses double bookings, dead slots and rewritten history', () => {

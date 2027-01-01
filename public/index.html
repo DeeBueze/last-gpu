@@ -34,6 +34,7 @@
       <div class="bar-top"><b>The secretary</b><span id="saying">Ready</span></div>
       <div id="slots" aria-label="The six GPU slots"></div>
       <p id="verdict" aria-live="polite"></p>
+      <details id="whys" hidden><summary>Why each group got this</summary><div></div></details>
     </section>
     <svg id="wires" aria-hidden="true"></svg>
     <div id="groups"></div>
@@ -43,7 +44,7 @@
 
   <div class="talk">
     <section class="card"><h2>The negotiation</h2><ol id="log" data-empty="Nobody has spoken yet. Take slot 4 offline to start the negotiation." tabindex="0" aria-label="Messages"></ol></section>
-    <section class="card glow" aria-label="Scorecard"><h2>Is the deal fair?</h2><div id="score"></div></section>
+    <section class="card glow" aria-label="Scorecard"><h2>Before and after</h2><table id="board"><thead><tr><th></th><th>Before</th><th>Now</th></tr></thead><tbody></tbody></table><div id="score"></div></section>
   </div>
 </main>
 
@@ -66,15 +67,16 @@
   <div class="steps">
     <div><h3>Each agent reads its own note</h3><p>AI turns a note in everyday words into what that group can use. The note stays with the agent. Only a sealed fingerprint is shared.</p></div>
     <div><h3>The planner asks yes or no</h3><p>Ordinary code ranks every schedule by the lab's three rules. It asks only when an answer could change the winner.</p></div>
-    <div><h3>The negotiator explains</h3><p>AI puts the deal to the groups and sorts out objections. It has no way to book a slot, so nobody can talk it into one.</p></div>
+    <div><h3>The negotiator explains</h3><p>A group can object or make a counteroffer. AI works out what it means, and code accepts it only if it is just as fair.</p></div>
     <div><h3>The bouncer checks</h3><p>Before publishing, code refuses double bookings, dead slots and any change to an hour already used.</p></div>
   </div>
 </section>
 
 <dialog id="dlg"><form method="dialog" id="dlg-form">
   <h2 id="dlg-title"></h2><p id="dlg-help"></p>
-  <label for="dlg-text" id="dlg-label"></label>
-  <textarea id="dlg-text" rows="6" maxlength="600"></textarea>
+  <div id="dlg-picks" class="picks"></div>
+  <div id="dlg-write"><label for="dlg-text" id="dlg-label"></label>
+  <textarea id="dlg-text" rows="6" maxlength="600"></textarea></div>
   <div class="row"><button class="main" value="ok">Send</button><button value="no" formnovalidate>Cancel</button></div>
 </form></dialog>
 <script type="module" src="app.js"></script>

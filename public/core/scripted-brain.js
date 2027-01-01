@@ -33,6 +33,8 @@ export const scriptedBrain = {
     const t = text.toLowerCase();
     if (/(changed|corrupt|broke|no longer|new problem|just found|failed)/.test(t)) return { kind: 'changed' };
     if (/(can'?t use|cannot use|unusable|won'?t work|doesn'?t work|does not work|impossible)/.test(t)) return { kind: 'cannot_use' };
+    const m = t.match(/(?:instead|could take|can take|would take|would accept|can accept|could accept|swap|settle for|happy with)[^.]*?slots? ([1-6])(?:\s*(?:,|and|\+)\s*(?:slot )?([1-6]))?/) || t.match(/slots? ([1-6])(?:\s*(?:,|and|\+)\s*(?:slot )?([1-6]))? (?:instead|would do|would work)/);
+    if (m) return { kind: 'counter', slots: m.slice(1).filter(Boolean).map(Number) };
     return { kind: 'wants_more' };
   },
 };

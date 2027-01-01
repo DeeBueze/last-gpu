@@ -73,3 +73,8 @@ a.pill{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;b
 #s-info h3{margin-top:20px}#s-info .row{margin-top:18px}.path{margin:8px 0 0;padding-left:22px}.path li{padding:5px 0}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}summary::before{content:"+";width:22px;font-size:20px;color:var(--accent)}details[open]>summary::before{content:"\2212"}summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:8px}
 #fixes:empty{display:none}.raw{margin-top:22px;color:var(--soft)}.raw button{margin-top:10px}#talk{margin-top:14px}
+
+/* Counteroffers, reasons and the before-and-after board */
+#whys{padding:0 20px 16px}#whys p,#verdict details p,#s-info details p{padding-top:8px}#verdict details{margin-top:8px}.picks input:disabled+span{opacity:.4;cursor:default}dialog .picks{margin-bottom:18px}
+#board{min-width:0;margin-top:10px;font-size:15px}#board th:not(:first-child),#board td:not(:first-child){text-align:right;padding-right:0;padding-left:12px}#board td:nth-child(3){font-size:22px}#score{height:auto;gap:0;margin-top:0}
+dialog form button.main{margin-top:0}

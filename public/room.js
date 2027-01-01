@@ -127,12 +127,27 @@ function mine() {
     $('edit').onclick = () => { open = 'note'; mine(); lock(); };
     return;
   }
-  const slots = s.deal[me.id] || [];
-  box.innerHTML = `<h2>${me.away ? 'You are marked as away' : slots.length ? `You have ${esc(clock(slots, s.times))}` : 'No slot for you this round'}</h2><p>${slots.length ? `That is ${slotWords(slots)}. ` : ''}${me.away ? '' : `${OUTCOME[me.result]}.`}</p>` + (live
-    ? `<div class="row">${me.away ? '' : '<button type="button" class="main" id="edit">My needs changed</button><button type="button" id="argue">Tell the secretary something</button>'}<button type="button" id="leave">${me.away ? "I'm back" : "I can't make it"}</button></div>`
+  if (s.me.request) {
+    const r = s.me.request;
+    open = null;
+    box.innerHTML = `<h2>${esc(r.by)} asks you for a swap</h2><p>${esc(r.by)} would take ${slotWords(r.want)}. You would have ${r.slots.length ? `${esc(clock(r.slots, s.times))} (${slotWords(r.slots)})` : 'no slot'}. The rules treat both deals as equally fair, so it is your choice.</p><div class="row"><button type="button" class="main" id="agree">Yes, we agree</button><button type="button" id="keep">No, keep our time</button></div>`;
+    $('agree').onclick = () => go({ do: 'reply', yes: true }); $('keep').onclick = () => go({ do: 'reply', yes: false });
+    return;
+  }
+  if (open === 'offer') {
+    box.innerHTML = `<h2>Offer other slots</h2><p>Pick one or two slots you would take instead. It goes ahead only if it is just as fair.</p><div class="picks">${s.times.map((t, i) => `<label><input type="checkbox" name="offer" id="of${i + 1}" value="${i + 1}" ${i + 1 < s.now || s.broken.includes(i + 1) ? 'disabled' : ''}><span>${i + 1}<small>${esc(t)}</small></span></label>`).join('')}</div><div class="row"><button type="button" class="main" id="send">Send the offer</button><button type="button" id="back">Cancel</button></div>`;
+    $('send').onclick = () => { const slots = [...document.querySelectorAll('[name=offer]:checked')].map(x => +x.value); open = null; go({ do: 'counter', slots }); };
+    $('back').onclick = () => { open = null; mine(); lock(); };
+    return;
+  }
+  const slots = s.deal[me.id] || [], at = log.findLastIndex(e => e.type === 'deal'), last = steps(log, names(), s.times).at(-1);
+  const why = last?.rows.find(r => r.id === me.id && r.result < 2)?.why, told = log.slice(at + 1).findLast(e => e.to === me.id && ['bouncer', 'sorted'].includes(e.type));
+  box.innerHTML = `<h2>${me.away ? 'You are marked as away' : slots.length ? `You have ${esc(clock(slots, s.times))}` : 'No slot for you this round'}</h2><p>${slots.length ? `That is ${slotWords(slots)}. ` : ''}${me.away ? '' : `${OUTCOME[me.result]}.`}</p>${why && !me.away ? `<p><b>Why:</b> ${esc(why)}</p>` : ''}${told ? `<p class="quote">${esc(told.text)}</p>` : ''}` + (live
+    ? `<div class="row">${me.away ? '' : '<button type="button" class="main" id="edit">My needs changed</button><button type="button" id="offer">Offer other slots</button><button type="button" id="argue">Tell the secretary something</button>'}<button type="button" id="leave">${me.away ? "I'm back" : "I can't make it"}</button></div>`
     : s.me.rated ? '<p>Thank you. Your answer helps us improve.</p>'
     : '<label for="note">Did this feel fair? You can say why. Your answer is saved without your name.</label><textarea id="note" rows="2" maxlength="300"></textarea><div class="row"><button type="button" class="main" id="fair">It felt fair</button><button type="button" id="unfair">It felt unfair</button></div>');
   if ($('edit')) $('edit').onclick = () => { open = 'note'; mine(); lock(); };
+  if ($('offer')) $('offer').onclick = () => { open = 'offer'; mine(); lock(); };
   if ($('argue')) $('argue').onclick = () => { open = 'plead'; mine(); lock(); $('note').focus(); };
   if ($('leave')) $('leave').onclick = () => go({ do: 'away' });
   for (const k of ['fair', 'unfair']) if ($(k)) { if (typed) $('note').value = typed; $(k).onclick = () => go({ do: 'rate', fair: k === 'fair', text: $('note').value }); }

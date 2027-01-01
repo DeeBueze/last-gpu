@@ -23,7 +23,7 @@ A free Render page goes to sleep after 15 quiet minutes and takes about a minute
 
 ## Use it for real
 
-Press "Use it for real" on the page, or open `/room`. One person opens a room on a shared screen. Two to five groups join from their phones with the code. Each writes its need in its own words, checks what its agent understood, and the secretary shares out six real time slots. Groups can change their needs, leave, come back or argue, and the schedule is worked out again. Anyone who falls short goes first in a tie next round.
+Press "Use it for real" on the page, or open `/room`. One person opens a room on a shared screen. Two to five groups join from their phones with the code. Each writes its need in its own words, checks what its agent understood, and the secretary shares out six real time slots. Groups can change their needs, leave, come back, argue or offer other slots, and the schedule is worked out again. Anyone who falls short goes first in a tie next round.
 
 Rooms live in the server's memory, so a restart or redeploy closes them.
 
@@ -36,6 +36,27 @@ Public messages from the demo and from rooms are saved, and visitors are told so
 | `HISTORY_PASSWORD` | Turns on `/study`. At least 8 characters. |
 | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` | Keeps sessions in a free [Upstash](https://upstash.com) database. Without them, sessions are lost when the server restarts. |
 
+## How counteroffers work
+
+A group can answer a deal with "not this, but these slots would work", by picking slots or by saying it in words. Code then decides:
+
+1. The group's own agent must confirm the slots work for it.
+2. The planner looks for the fairest schedule with that offer in it. If it is less fair than the current deal, the offer is refused, and the secretary says which rule refused it.
+3. If it is just as fair and nobody else gets a worse result, it goes ahead.
+4. If it is just as fair but costs one other group, that group is asked. Only its yes makes the swap happen.
+
+The current deal already has the best fairness score, so a counteroffer can only choose between equally fair schedules. The AI can understand an offer, but it cannot approve one.
+
+## Why the deals are the fairest possible
+
+The secretary assumes the best about anything it has not asked. It ranks every way to share the open slots on that basis. When the top schedule depends on no unknown answer, its score is real, and no other schedule can beat it, because every other score was already counted as high as it could be. This holds if agents answer truthfully, and if "fairest" means the brief's three rules, in order.
+
+`npm run every-case` checks that the code does this. It tries every case of three kinds, not a sample. A "need" is any set of usable slots, plus whether a full result takes any two slots, two in a row, or is impossible. There are 158 that differ.
+
+CASES
+
+The counteroffer rules are checked on 400 random labs, not on every case.
+
 ## What is where
 
 | File | Job |
@@ -45,6 +66,7 @@ Public messages from the demo and from rooms are saved, and visitors are told so
 | `public/core/coordinator.js` | The secretary and bouncer. Runs the negotiation. |
 | `public/core/planner.js` | Ranks every possible schedule by the lab's rules. |
 | `public/core/record.js` | What the secretary has learned from yes/no answers. |
+| `public/core/results.js` | Turns deals into plain results, and checks every announcement. |
 | `public/core/rules.js` | The lab's public rules and the final safety check. |
 | `server/ai.js` | Every AI call and prompt. |
 | `server/server.js` | Serves the page and keeps the AI key private. |
@@ -55,13 +77,14 @@ Public messages from the demo and from rooms are saved, and visitors are told so
 
 ## Check it
 
-- `npm test` runs the automatic tests.
+- `npm test` runs the automatic tests. `test/hard-cases.test.js` covers lost slots, returns, contradictions, constant refusals, ties, swaps, and an AI that tries to leak a note.
+- `npm run every-case` tries every case described above. It takes several minutes.
 - `npm run bench` reruns the 3,000 random emergencies (no AI needed).
 - `npm run eval` tests note reading and compares with agents that only chat (needs the key).
 
 ## Known limits
 
-- Everything runs in one program, so the separation between agents is enforced by code, not by separate machines.
+- Everything runs in one program, so the separation between agents is enforced by code, not by separate machines. Someone who controls the server could read the notes, and so could the AI service that reads them for the agents.
 - A yes/no answer still reveals a little. We count it on screen.
 - Lying is not impossible. The sealed notes let the lab check answers afterwards, but not whether a note was true when written.
 - The privacy guard looks for known words. A clever paraphrase could pass it. Our agents are not given their note when they write public messages, which is the stronger protection.

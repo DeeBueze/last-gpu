@@ -9,6 +9,7 @@
     "start": "node server/server.js",
     "test": "node --test",
     "bench": "node bench/benchmark.js",
+    "every-case": "node bench/every-case.js",
     "eval": "node bench/live-ai.js"
   }
 }

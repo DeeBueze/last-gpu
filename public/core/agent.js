@@ -75,6 +75,10 @@ export class Agent {
     return { ok, ...await this.#speak({ kind: 'vote', slots, yes: ok, result: what }, slots, plain) };
   }
 
+  // Asked to give way in a swap the rules allow but do not require. The demo
+  // groups keep what they were given; in a live room a person decides.
+  async consider() { return { yes: false, text: 'Thank you for asking, but we would like to keep what we have.' }; }
+
   // For the audience's screen and the after-the-fact audit only. The
   // coordinator has no reference to these; see game.js.
   openForAudience() { return { note: this.#note, terms: this.#terms }; }

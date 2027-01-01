@@ -1,7 +1,7 @@
 // Reads saved conversations, after a password. Shows patterns first, then any
 // single session in full.
 import { steps, asText } from './core/results.js';
-import { $, esc, post, line, outcome, reasons, lookSwitch } from './shared.js';
+import { $, esc, post, line, outcome, whyEach, lookSwitch } from './shared.js';
 lookSwitch();
 let all = [], kind = 'all', chosen = null, password = '';
 
@@ -33,7 +33,7 @@ function draw() {
   $('talk').hidden = !s;
   $('log').innerHTML = s ? s.events.map(e => line(e, s.names, tones)).join('') : '';
   if (!s) { $('s-info').innerHTML = ''; return; }
-  $('s-info').innerHTML = `${end ? `<h3>Final result</h3>${outcome(end, tones)}${end.why ? `<p><b>Why:</b> ${esc(end.why)}</p>` : ''}` : '<p>No deal was made in this session.</p>'}
+  $('s-info').innerHTML = `${end ? `<h3>Final result</h3>${outcome(end, tones)}${end.why ? `<p><b>Why:</b> ${esc(end.why)}</p>` : ''}${whyEach(end)}` : '<p>No deal was made in this session.</p>'}
     ${path.length > 1 ? `<h3>How it got there</h3><ol class="path">${path.map(p => `<li>${esc([p.round > 1 && p.cause === 'The round started.' ? `Round ${p.round} started.` : p.cause, ...(p.changes.length ? p.changes : p.rows.map(r => `${r.name}: ${r.clock || (r.slots.length ? `slots ${r.slots.join(' and ')}`.replace(/^slots (\d)$/, 'slot $1') : 'no slot')}.`))].join(' '))}</li>`).join('')}</ol>` : ''}
     ${s.comments.length ? `<h3>What people said about it</h3>${s.comments.map(c => `<p class="quote">${esc(c)}</p>`).join('')}` : ''}
     <div class="row"><button type="button" id="copy-one" class="main">Copy these results</button><button type="button" id="delete">Delete</button></div><p class="small">${esc(s.model)}. ${s.counts.questions || 0} questions asked, ${s.counts.changes || 0} notes changed.</p>`;
