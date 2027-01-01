@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { steps, asText, clock, announcementIsRight, onPoint as right } from '../public/core/results.js';
+import { steps, asText, clock, announcementIsRight as right, onPoint } from '../public/core/results.js';
 import { Coordinator } from '../public/core/coordinator.js';
 
 const times = [9, 10, 11, 12, 13, 14].map(h => `${String(h).padStart(2, '0')}:00 to ${h + 1}:00`);
