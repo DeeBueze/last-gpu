@@ -116,7 +116,13 @@ export class Game {
       news(t.holder ? `${t.holder} used slot ${t.slot}. It is now locked and cannot be rewritten.` : `Slot ${t.slot} passed unused.`);
       return;
     }
-    if (what === 'corrupt') return this.#run({ do: 'note', id: 'boreal', text: NOTES.borealCorrupt });
+    if (what === 'corrupt') {
+      const was = JSON.stringify(d.deal);
+      await this.#run({ do: 'note', id: 'boreal', text: NOTES.borealCorrupt });
+      // With every slot working, this change costs nobody anything yet.
+      if (!d.broken.length && !this.waiting.boreal && JSON.stringify(d.deal) === was) news('No slot is lost yet, so this change costs nobody anything. Take slot 4 offline to see it matter.');
+      return;
+    }
     if (what === 'audit') return this.#audit();
     if (!group) throw new Error('Unknown group.');
     // Only the main agent drops out. Its deputy keeps the group's promises, so
@@ -207,6 +213,6 @@ export class Game {
         }
       }
     }
-    this.emit({ type: 'audit', from: 'bouncer', to: 'all', ok: !bad.length, text: bad.length ? `Audit found a problem: ${bad.join('; ')}.` : `Audit passed. All sealed notes are unaltered and all ${answers} answers were true.` });
+    this.emit({ type: 'audit', from: 'bouncer', to: 'all', ok: !bad.length, text: bad.length ? `Audit found a problem: ${bad.join('; ')}.` : `Audit passed. All sealed notes are unaltered${answers ? ` and ${answers === 1 ? 'the one answer given was' : `all ${answers} answers were`} true` : '. No questions have been asked yet, so there are no answers to check'}.` });
   }
 }

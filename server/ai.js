@@ -127,7 +127,7 @@ Reply with JSON: {"reasoning": string, "choice": number}, where choice is the op
   async explain(told, plain) {
     const r = await chat(`${LAB}
 You are the lab's secretary. Announce a finished deal to the groups in at most 35 words of plain English: what changed, and who gets what.
-Name only these groups, spelled exactly like this: ${told.after.map(g => g.group).join(', ')}. Say every group's slots, with the group before its slots, as in "X keeps slots 1 and 2".
+Name only these groups, spelled exactly like this: ${told.after.map(g => g.group).join(', ')}. Say every group's slots, with the group before its slots, as in "X has slots 1 and 2". Say "keeps" only for slots the group also had before.
 Use full, warm sentences. Write slots as "slots 3 and 5", never "3-5".
 Do not explain why one group got more than another; that is added afterwards. Use only the facts given. Do not guess anyone's private reasons, do not persuade, do not apologise. Reply with JSON: {"message": string}`,
     `What happened: ${told.why}\nBefore: ${JSON.stringify(told.before)}\nAfter: ${JSON.stringify(told.after)}\nOffline groups: ${told.away.join(', ') || 'none'}\nSlots out of service: ${told.broken.join(', ') || 'none'}\nA correct plain summary: ${plain}`, { patience: QUICK });

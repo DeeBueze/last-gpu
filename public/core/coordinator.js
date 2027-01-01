@@ -18,7 +18,7 @@ export class Coordinator {
     this.broken = []; this.away = [];
     this.deal = Object.fromEntries(groups.map(g => [g.id, [...g.booked]]));
     this.records = Object.fromEntries(groups.map(g => [g.id, new Record()]));
-    this.questions = 0; this.volunteered = 0; this.strikes = {}; this.ignored = [];
+    this.questions = 0; this.volunteered = 0; this.strikes = {}; this.ignored = []; this.swaps = {};
     // The original bookings were public, so everyone knows those pairs work.
     for (const g of groups) if (g.booked.length) this.records[g.id].learn(g.booked, true);
     this.publicFacts = this.#known();
@@ -111,7 +111,8 @@ export class Coordinator {
     this.deal = best.deal; this.results = best.results;
     const told = { why, before: this.#sheet(before), after: this.#sheet(this), away: this.#out().map(a => this.name(a)), broken: this.broken };
     const { what, because, whys } = this.#reasons();
-    const reason = (agreed || because).trim();
+    const still = this.groups.every(g => String(before.deal[g.id]) === String(this.deal[g.id])) && this.groups.every(g => this.deal[g.id].length || this.#out().includes(g.id));
+    const reason = `${still ? 'Nothing had to move, because every group can still use the slots it has. ' : ''}${agreed || because}`.trim();
     const rows = this.groups.map(g => ({ name: g.name, slots: this.deal[g.id], result: this.results[g.id] })), plain = `${what} ${plainSheet(rows)}`;
     let text = plain;
     try { text = await this.voice.explain(told, plain) || plain; } catch { /* the plain version is always true */ }
@@ -140,13 +141,15 @@ export class Coordinator {
       if (got === FULL) { whys[g.id] = `${g.name} has the two slots a full result takes.`; continue; }
       // The honest "why not me?": force a full run for it and see what it costs.
       const other = plan({ ...this, away: out, current: this.deal }, { insist: g.id });
+      const swap = this.swaps[g.id], gave = swap && String(swap.slots) === String(this.deal[g.id]);
       const i = other ? mine.findIndex((v, k) => v !== other.score[k]) : -2, givers = other ? this.groups.filter(x => x !== g && other.results[x.id] < this.results[x.id]) : [];
-      const short = i === -2 ? `No full run is possible for ${g.name} with what is left.`
+      const short = gave ? swap.text
+        : i === -2 ? `No full run is possible for ${g.name} with what is left.`
         : i === 0 ? `A full run for ${g.name} would leave another group with nothing.`
         : i === 1 ? `A full run for ${g.name} would mean fewer full results overall.`
         : i === 2 ? `At best, a full run for ${g.name} would come from ${names(givers)}, which ${givers.length > 1 ? 'have' : 'has'} lost out more often before.`
         : `${g.name} and another group were equal on every fairness rule. The secretary changed as little as it could, and any tie left was settled by the order drawn by lot.`;
-      const rule = ['Rule 1, serve the most groups, decided this.', 'Rule 2, give the most full results, decided this.', 'Rule 3, past shortfalls, decided this.'][i] || '';
+      const rule = ['Rule 1, serve the most groups, decided this.', 'Rule 2, give the most full results, decided this.', 'Rule 3, past shortfalls, decided this.'][gave ? -1 : i] || '';
       // What would change it? Try each public change and look again. Unknown
       // answers are assumed hopeful, so this says "could", never "would".
       const better = change => plan({ ...this, away: out, current: this.deal, ...change })?.results[g.id] > got;
@@ -206,6 +209,7 @@ export class Coordinator {
     }
     say2(`${name}'s counteroffer is just as fair by every rule, so it can go ahead if everyone can use their slots.`);
     if (!await this.#agreed(best)) { await this.settle('a group could not use the new slots'); return { ok: false }; }
+    for (const c of consent) this.swaps[c] = { slots: best.deal[c], text: `${this.name(c)} agreed to ${name}'s swap, which is just as fair by every rule.` };
     await this.#publish(best, `${name} made a counteroffer and it was accepted`, `${name} asked for this, and it scores the same on every fairness rule${consent.length ? `. ${consent.map(c => this.name(c)).join(' and ')} agreed to give way.` : ' without lowering anyone else\'s result.'}`);
     return { ok: true };
   }

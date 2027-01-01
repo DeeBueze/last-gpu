@@ -250,3 +250,28 @@ test('deputy: nothing it says gives the note away, even with a leaky AI', async 
   assert.ok(log.some(e => e.type === 'handover'));
   assert.ok(!HINTS.test(JSON.stringify([seen, log.filter(e => e.type !== 'state')])));
 });
+
+// ---------- clear messages ----------
+test('a change that moves nothing says so, without giving the reason away', async () => {
+  const r = await demo([{ do: 'corrupt' }]), deal = r.log.filter(e => e.type === 'deal').at(-1), hint = r.log.filter(e => e.type === 'news').at(-1);
+  assert.match(deal.text, /Nothing had to move/); assert.match(hint.text, /Take slot 4 offline/);
+  assert.ok(!/in a row|checkpoint|corrupt|consecutive/i.test(JSON.stringify(r.log.filter(e => e.type !== 'state'))));
+  const both = await demo([{ do: 'outage', slot: 4 }, { do: 'corrupt' }]);
+  assert.ok(!both.log.some(e => /Nothing had to move|No slot is lost/.test(e.text || '')));
+});
+
+test('opening the sealed notes before any question does not boast about zero answers', async () => {
+  const text = async a => (await demo([...a, { do: 'audit' }])).log.find(e => e.type === 'audit').text;
+  assert.match(await text([]), /No questions have been asked yet/);
+  assert.match(await text([{ do: 'outage', slot: 4 }]), /true\.$/);
+});
+
+test('a group that agreed to a swap is told that, and not that lots decided', async () => {
+  const { d, said } = lab({ a: any(1, 2, 3), b: any(1, 2, 3) });
+  await d.open(); await d.settle('x');
+  const low = d.results.a === FULL ? 'b' : 'a', high = low === 'a' ? 'b' : 'a', r = await d.counter(low, [...d.deal[high]]);
+  await d.counter(low, r.want, [high]);
+  const whys = () => said.filter(e => e.type === 'deal').at(-1).whys[high];
+  assert.match(whys(), new RegExp(`^${high.toUpperCase()} agreed to ${low.toUpperCase()}'s swap`)); assert.ok(!/by lot|Rule/.test(whys()));
+  d.broken = [6]; await d.settle('later'); assert.match(whys(), /agreed to/, 'still true after an unrelated change');
+});
