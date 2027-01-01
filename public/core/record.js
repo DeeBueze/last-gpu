@@ -8,22 +8,33 @@ export const PAIRS = SLOTS.flatMap(a => SLOTS.filter(b => b > a).map(b => [a, b]
 export const KEYS = [...SLOTS.map(s => [s]), ...PAIRS];
 
 export class Record {
-  constructor() { this.forget(); }
+  constructor() {
+    this.forget();
+  }
 
   forget() {
-    this.lo = {}; this.hi = {};
-    for (const k of KEYS) { this.lo[keyOf(k)] = NONE; this.hi[keyOf(k)] = k.length === 2 ? FULL : LIMITED; }
+    this.lo = {};
+    this.hi = {};
+    for (const k of KEYS) {
+      this.lo[keyOf(k)] = NONE;
+      this.hi[keyOf(k)] = k.length === 2 ? FULL : LIMITED;
+    }
   }
 
   // "Would these slots do the job?" For a pair that means a full run; for a
   // single slot it means the slot is usable at all.
   // Returns false, and changes nothing, if the answer contradicts the record.
   learn(slots, yes) {
-    const before = [{ ...this.lo }, { ...this.hi }], k = keyOf(slots), top = slots.length === 2 ? FULL : LIMITED;
+    const before = [{ ...this.lo }, { ...this.hi }],
+      k = keyOf(slots),
+      top = slots.length === 2 ? FULL : LIMITED;
     if (yes) this.lo[k] = Math.max(this.lo[k], top);
     else this.hi[k] = Math.min(this.hi[k], top - 1);
     this.#deduce();
-    if (KEYS.some(s => this.lo[keyOf(s)] > this.hi[keyOf(s)])) { [this.lo, this.hi] = before; return false; }
+    if (KEYS.some(s => this.lo[keyOf(s)] > this.hi[keyOf(s)])) {
+      [this.lo, this.hi] = before;
+      return false;
+    }
     return true;
   }
 
@@ -33,12 +44,28 @@ export class Record {
     const { lo, hi } = this;
     for (let changed = true; changed;) {
       changed = false;
-      const up = (k, v) => { if (v > lo[k]) { lo[k] = v; changed = true; } };
-      const down = (k, v) => { if (v < hi[k]) { hi[k] = v; changed = true; } };
+      const up = (k, v) => {
+        if (v > lo[k]) {
+          lo[k] = v;
+          changed = true;
+        }
+      };
+      const down = (k, v) => {
+        if (v < hi[k]) {
+          hi[k] = v;
+          changed = true;
+        }
+      };
       for (const [a, b] of PAIRS) {
         const p = `${a}+${b}`;
-        if (lo[p] === FULL) { up(a, LIMITED); up(b, LIMITED); }
-        if (hi[p] === NONE) { down(a, NONE); down(b, NONE); }
+        if (lo[p] === FULL) {
+          up(a, LIMITED);
+          up(b, LIMITED);
+        }
+        if (hi[p] === NONE) {
+          down(a, NONE);
+          down(b, NONE);
+        }
         if (lo[p] >= LIMITED && hi[a] === NONE) up(b, LIMITED);
         if (lo[p] >= LIMITED && hi[b] === NONE) up(a, LIMITED);
         up(p, Math.max(lo[a], lo[b]));
@@ -58,7 +85,9 @@ export class Record {
   }
 
   // How many of the 21 possible slot and pair questions are fully settled.
-  known() { return KEYS.filter(k => this.lo[keyOf(k)] === this.hi[keyOf(k)]).length; }
+  known() {
+    return KEYS.filter(k => this.lo[keyOf(k)] === this.hi[keyOf(k)]).length;
+  }
 }
 
 // A record that already knows everything: used only by the all-seeing planner

@@ -18,11 +18,19 @@ function find(req) {
 // One home or phone usually holds a whole block of IPv6 addresses and can hop
 // between them, so all addresses in a block count as one visitor.
 function block(address) {
-  const a = String(address || 'unknown').trim().toLowerCase().slice(0, 64);
+  const a = String(address || 'unknown')
+    .trim()
+    .toLowerCase()
+    .slice(0, 64);
   if (!a.includes(':') || a.startsWith('::ffff:')) return a.replace('::ffff:', '');
-  const [left, right = ''] = a.split('::'), l = left.split(':').filter(Boolean), r = right.split(':').filter(Boolean);
+  const [left, right = ''] = a.split('::'),
+    l = left.split(':').filter(Boolean),
+    r = right.split(':').filter(Boolean);
   const all = a.includes('::') ? [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r] : l;
-  return all.slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':');
+  return all
+    .slice(0, 4)
+    .map(x => x.replace(/^0+(?=.)/, ''))
+    .join(':');
 }
 
 export const addressOf = req => block(find(req)[1]);
